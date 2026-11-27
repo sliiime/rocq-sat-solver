@@ -690,7 +690,19 @@ Qed.
 Lemma list_diff_nil : forall l', list_diff l' [] = l'.
 Proof. induction l'; reflexivity. Qed.
 
-(* Lemma something : forall {n' n'' : string} {l1' l2' l1'' l2'' : list string}, rev l1' ++ n' :: l2' = rev l1'' ++ n'' :: l2'' -> *)
+Lemma suffix_heads_diff : forall h' l' h'' l'', suffix (h' :: l') (h'' :: l'') = true -> h' <> h'' -> suffix l' (h'' :: l'') = true.
+Proof.
+Admitted.
+
+Lemma app_and_suffix : forall l1' l2' l1'' l2'', l1' ++ l2' = l1'' ++ l2'' -> suffix l2' l2'' = true -> suffix l1'' l1' = true.
+Proof.
+intros l1' l2' l1'' l2'' H' H''.
+Admitted.
+
+Lemma suffix_rev : forall l' l'', suffix (rev l') (rev l'') = suffix l' l''.
+Proof.
+Admitted.
+
 
 Lemma enum_dist_gt0'': forall {n' h : string} {nxt' nxt'' prv' prv'' t : list string} {v' v'' : valuation} 
                              (enum : previous_enumeration (n'::nxt') prv' v' nxt'' prv'' v''), 
@@ -721,19 +733,27 @@ unfold previous_enumeration. destruct nxt'' as [|n'' nxt'''] eqn:eq1.
   -- discriminate.
   -- injection H' as H'. simpl in H6. rewrite eq2 in H6. subst.
      simpl in H6. destruct H6.
-     --- right. split. admit.
-         split. admit.
+     --- right. split.  apply String.eqb_neq in eq2. specialize (suffix_heads_diff h nxt' n'' nxt''' H2 eq2) as H'. 
+                        assert (eq3: rev prv' ++ h :: nxt' = (rev prv' ++ [h]) ++ nxt'). { rewrite <- app_assoc. simpl. reflexivity. } rewrite eq3 in H3.
+                        specialize (app_and_suffix (rev prv' ++ [h]) nxt' (rev prv'') (n'' :: nxt''') H3 H') as H''. 
+                        assert (eq4: rev prv' ++ [h] = rev (h :: prv')) by reflexivity. rewrite eq4 in H''. rewrite suffix_rev in H''. 
+                        apply H''.
+         split. eapply suffix_heads_diff. apply H2. apply String.eqb_neq in eq2. apply eq2.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
          split. simpl. assumption.
          assumption.
-     --- left. split. admit.
-         split. admit.
+     --- left. split.  apply String.eqb_neq in eq2. specialize (suffix_heads_diff h nxt' n'' nxt''' H2 eq2) as H'. 
+                        assert (eq3: rev prv' ++ h :: nxt' = (rev prv' ++ [h]) ++ nxt'). { rewrite <- app_assoc. simpl. reflexivity. } rewrite eq3 in H3.
+                        specialize (app_and_suffix (rev prv' ++ [h]) nxt' (rev prv'') (n'' :: nxt''') H3 H') as H''. 
+                        assert (eq4: rev prv' ++ [h] = rev (h :: prv')) by reflexivity. rewrite eq4 in H''. rewrite suffix_rev in H''. 
+                        apply H''.
+         split. eapply suffix_heads_diff. apply H2. apply String.eqb_neq in eq2. apply eq2.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
          split. simpl. assumption.
          assumption.
-Admitted.      
+Qed.      
          
 
 
