@@ -477,7 +477,6 @@ forall v' f, interp v' f = true -> exists v'', enumerate f [] (vars_of_form f) v
 *)
 
 
-Definition sanitized (v' : valuation) (f : form) : Prop := forall v' f s, ~ In s (vars_of_form f) -> v' s = false.
 
 Fixpoint enumerate' (f : form) (nxt prv : list string) (valn : valuation) : option valuation :=
 match interp valn f with
@@ -504,6 +503,18 @@ match nxt' with
 | [] => v'' = v'
 | h :: t => previous_valuation (override h v') v'' t \/ previous_valuation v' v'' t
 end. 
+
+Fixpoint sanitize_aux (v' v'' : valuation) (vars : list string) : valuation :=
+match vars with
+   | [] => v'' 
+   | x :: xs => if Bool.eqb (v' x) true then sanitize_aux v' (override x v'') xs else sanitize_aux v' v'' xs
+end.
+
+Definition sanitize (v' : valuation) (f : form) : valuation :=
+sanitize_aux v' empty_valuation (vars_of_form f).
+
+Definition sanitized (v' : valuation) (f : form) : Prop := 
+previous_valuation empty_valuation v' (vars_of_form f).
 
 Fixpoint list_str_all_unique_aux (l : list string): bool :=
 match l with 
@@ -755,278 +766,194 @@ unfold previous_enumeration. destruct nxt'' as [|n'' nxt'''] eqn:eq1.
          assumption.
 Qed.      
          
-
-
-
-
-Lemma enum_dist_gt0' : forall {n' h : string} {nxt' nxt'' prv' prv'' t : list string} {v' v'' : valuation} 
-                             (enum : previous_enumeration (n'::nxt') prv' v' nxt'' prv'' v''), 
-                              list_diff (n'::nxt') nxt'' = h :: t -> previous_enumeration nxt' (n'::prv') v' nxt'' prv'' v'' \/
-                              previous_enumeration nxt' (n'::prv') (override n' v') nxt'' prv'' v''. 
-Proof.
-intros n' h nxt' nxt'' prv' prv'' t.
-generalize dependent n'. generalize dependent h. generalize dependent nxt'. generalize dependent nxt''. generalize dependent prv'. generalize dependent prv''.
-induction t; intros prv'' prv' nxt'' nxt' h n' v' v'' H H'.
-- destruct nxt' as [|n1' nxt1'] eqn:eq1; destruct nxt'' as [|n1'' nxt1''] eqn:eq2.
-  -- simpl in H'. injection H' as H'. 
-     unfold previous_enumeration in H. destruct H as [H1 H]. destruct H as [H2 H]. destruct H as [H3 H]. destruct H as [H4 H]. destruct H as [H5 H6].
-     rewrite app_nil_r in H3. rewrite app_nil_r in H5. simpl in H6. rewrite rev_lemma in H3. apply rev_inj in H3. 
-     subst. destruct H6.
-     --- right. unfold previous_enumeration. repeat rewrite app_nil_r. 
-         split. apply suffix_refl.
-         split. simpl. reflexivity.
-         split. reflexivity.
-         split. assumption.
-         split. assumption.
-         simpl. assumption.
-     --- left. unfold previous_enumeration. repeat rewrite app_nil_r. 
-         split. apply suffix_refl.
-         split. simpl. reflexivity.
-         split. reflexivity.
-         split. assumption.
-         split. assumption.
-         simpl. assumption.
-  -- simpl in H'. destruct (n' =? n1'') eqn:eq3.
-     --- discriminate.
-     --- injection H' as H'. unfold previous_enumeration in H.
-         destruct H as [H1 H]. destruct H as [H2 H]. destruct H as [H3 H]. destruct H as [H4 H]. destruct H as [H5 H6].
-         simpl in H2. rewrite eq3 in H2. discriminate.
-  -- simpl in H'. discriminate.
-  -- simpl in H'. destruct (n' =? n1'') eqn:eq3.
-     --- discriminate.
-     --- destruct (n1' =? n1'') eqn:eq4.
-         + injection H' as H'.  symmetry in H'. unfold previous_enumeration in H.  
-           destruct H as [H1 H]. destruct H as [H2 H]. destruct H as [H3 H]. destruct H as [H4 H]. destruct H as [H5 H6].
-           simpl in H6. rewrite eq3 in H6. rewrite eq4 in H6. simpl in H6. subst. apply String.eqb_eq in eq4.
-           assert (A' : rev prv' ++ n' :: n1' :: nxt1' = (rev prv' ++ [n']) ++ (n1' :: nxt1')). {rewrite <- app_assoc. simpl. reflexivity. }
-           rewrite A' in H3. rewrite A' in H4. 
-           specialize ( list_str_non_empty_app_all_unique (rev prv' ++ [n']) n1' nxt1' (rev prv'') n1'' nxt1'' H4 H5 eq4 H3) as HolyGrail.
-           destruct HolyGrail as [HG1 HG2]. unfold previous_enumeration. rewrite rev_lemma in HG1. apply rev_inj in HG1. injection HG2 as HG2. subst.
-           destruct H6.
-           ++ right. 
-              split. apply suffix_refl.
-              split. apply suffix_refl.
-              split. reflexivity.
-              split. assumption.
-              split. assumption.
-              simpl. rewrite String.eqb_refl. simpl. assumption.
-           ++ left. 
-              split. apply suffix_refl.
-              split. apply suffix_refl.
-              split. reflexivity.
-              split. assumption.
-              split. assumption.
-              simpl. rewrite String.eqb_refl. simpl. assumption.
-         + discriminate.
-- unfold previous_enumeration in H. destruct H as [H1 H]. destruct H as [H2 H]. destruct H as [H3 H]. destruct H as [H4 H]. destruct H as [H5 H6].
-  simpl in H'. destruct nxt'' as [| n'' nxt'''] eqn:eq1.
-  -- simpl in H6. unfold previous_enumeration. destruct H6.
-     --- right. split.
-         + (* H3 *) admit.
-         + split. apply suffix_nil_true.
-           split. simpl. rewrite <- app_assoc. assumption.
-           split. simpl. rewrite <- app_assoc. assumption.
-           split. simpl. assumption.
-           simpl. rewrite list_diff_nil. assumption.
-     --- left. split.
-         + (* H3 *) admit.
-         + split. apply suffix_nil_true.
-           split. simpl. rewrite <- app_assoc. assumption.
-           split. simpl. rewrite <- app_assoc. assumption.
-           split. simpl. assumption.
-           simpl. rewrite list_diff_nil. assumption.
-   -- destruct (n' =? n'') eqn:eq2.
-      --- discriminate.
-      --- injection H' as H'. unfold previous_enumeration. simpl in H6. rewrite eq2 in H6. simpl in H6. destruct H6.
-          + right. split.
-            ++ admit. (* H3 *)
-            ++ split. admit. (* H2 *)
-               split. simpl. rewrite <- app_assoc. simpl. 
-               assumption. 
-               split. simpl. rewrite <- app_assoc. simpl. assumption.
-               split. assumption. assumption.
-          + left. split.
-            ++ admit. (* H3 *)
-            ++ split. admit. (* H2 *)
-               split. simpl. rewrite <- app_assoc. simpl. 
-               assumption. 
-               split. simpl. rewrite <- app_assoc. simpl. assumption.
-               split. assumption. assumption.
-Admitted.
-
-  (* destruct nxt'' as [| n1'' [|n2'' nxt2'']] eqn:eq1.
-  -- simpl in H'. injection H' as H'. destruct t as [|n2' nxt2'] eqn:eq2.
-     --- subst. simpl in H6. unfold previous_enumeration. simpl. destruct H6.
-         + right.
-           split.
-           ++ admit. (*rev prv' ++ [h; a] = rev prv'' ++ []*)
-           ++ split. reflexivity.
-              split. rewrite <- app_assoc. simpl. assumption.
-              split. rewrite <- app_assoc. simpl. assumption.
-              split. assumption.
-              assumption.
-         + left.
-           split.
-           ++ admit. (*rev prv' ++ [h; a] = rev prv'' ++ []*)
-           ++ split. reflexivity.
-              split. rewrite <- app_assoc. simpl. assumption.
-              split. rewrite <- app_assoc. simpl. assumption.
-              split. assumption.
-              assumption.
-      --- subst. simpl in H6. unfold previous_enumeration. destruct H6.
-          + right.
-            split.
-            ++ admit.  (* H3 : rev prv' ++ h :: a :: n2' :: nxt2' = rev prv'' ++ [] *)
-            ++ split. reflexivity.
-               split. simpl. rewrite <- app_assoc. assumption.
-               split. simpl. rewrite <- app_assoc. assumption.
-               split. assumption. 
-               simpl. assumption.
-          + left.
-            split.
-            ++ admit.  (* H3 : rev prv' ++ h :: a :: n2' :: nxt2' = rev prv'' ++ [] *)
-            ++ split. reflexivity.
-               split. simpl. rewrite <- app_assoc. assumption.
-               split. simpl. rewrite <- app_assoc. assumption.
-               split. assumption. 
-               simpl. assumption.
-   -- *)
-           
-(* Lemma list_str_non_empty_app_all_unique : forall l' h' t' l'' h'' t'', 
-                                          list_str_all_unique (l'  ++ (h'  :: t'))  ->
-                                          list_str_all_unique (l'' ++ (h'' :: t'')) ->
-                                          h' = h'' ->
-                                          l' ++ (h' :: t') = l'' ++ (h'' :: t'' ) ->
-                                          l' = l'' /\ (h' :: t') = (h'' :: t''). *)
-
-
-
-
-Lemma enum_dist_gt0 : forall {n' h : string} {nxt' nxt'' prv' prv'' t : list string} {v' v'' : valuation} 
-                             (enum : previous_enumeration (n'::nxt') prv' v' nxt'' prv'' v''), 
-                     list_diff (n'::nxt') nxt'' = h :: t -> previous_enumeration nxt' (n'::prv') v' nxt'' prv'' v'' \/
-                                                            previous_enumeration nxt' (n'::prv') (override n' v') nxt'' prv'' v''. 
-Proof.
-intros n' h nxt'.
-generalize dependent n'. generalize dependent h. 
-induction nxt'; intros h n' nxt'' prv' prv'' t v' v'' H H'.
-- unfold previous_enumeration in H.
-  destruct H as [H1 H]. destruct H as [H2 H]. destruct H as [H3 H]. destruct H as [H4 H]. destruct H as [H5 H6].
-  (* Second case should be a contradiction by H'*)
-  destruct nxt'' as [|n'' [|n''' nxt''']].
-  -- simpl in H'. injection H' as H'. subst. simpl in H6. rewrite app_nil_r in H3. rewrite app_nil_r in H5.
-     destruct H6.
-     --- right. unfold previous_enumeration. repeat rewrite app_nil_r. simpl. rewrite rev_lemma in H3. apply rev_inj in H3. subst.
-         split. apply suffix_refl. split. reflexivity. split. rewrite rev_lemma. reflexivity. split. assumption.
-         split. assumption. reflexivity.
-     --- left. unfold previous_enumeration. repeat rewrite app_nil_r. simpl.  rewrite rev_lemma in H3. apply rev_inj in H3. subst.
-         split. apply suffix_refl. split. reflexivity. split. rewrite rev_lemma. reflexivity. split. assumption.
-         split. assumption. reflexivity.
-  -- simpl in H2. destruct (n' =? n'') eqn:eq. 
-     --- apply String.eqb_eq in eq. subst. simpl in H'. rewrite String.eqb_refl in H'. discriminate.
-     --- discriminate.
-  -- simpl in H2. destruct (n' =? n'').
-     --- discriminate.
-     --- discriminate.
- - unfold previous_enumeration in H. destruct H as [H1 H]. destruct H as [H2 H]. destruct H as [H3 H]. destruct H as [H4 H]. destruct H as [H5 H6].
-   
-
-
-
-
 Lemma organic_enumeration_reach : forall f nxt' prv' v' nxt'' prv'' v'',
                                   previous_enumeration nxt' prv' v' nxt'' prv'' v'' ->
                                   enumerate' f nxt' prv' v' = enumerate' f nxt'' prv'' v'' \/
                                   exists v''', enumerate' f nxt' prv' v' = Some v'''.
 Proof.
-induction nxt' as [| n' nxt']; intros prv' v' nxt'' prv'' v'' H.
-- unfold previous_enumeration in H. 
-  destruct H as [H1 H]. destruct H as [H2 H]. destruct H as [H3 H4].
-  destruct nxt''.
-   -- simpl in H3. repeat rewrite app_nil_r in H3. apply rev_inj in H3.
-      unfold previous_valuation in H4. subst. left. reflexivity.
-   -- unfold suffix in H2. discriminate.      
-- simpl. destruct (interp v' f) eqn:eq69.
- -- right. eexists. reflexivity.
- -- assert (H': previous_enumeration (n' :: nxt') prv' v' nxt'' prv'' v''). { assumption. } unfold previous_enumeration in H. destruct H as [H1 H]. destruct H as [H2 H]. destruct H as [H3 H4].
-    destruct nxt' as [] eqn:eq1; destruct nxt'' as [] eqn:eq2.
-    --- unfold previous_valuation in H4. destruct H4.
-     + destruct (enumerate' f [] (n'::prv') v').
-      ++ simpl. right. eexists. reflexivity.
-      ++ simpl. left. subst. reflexivity.
-     + subst. unfold ordered_opts. unfold enumerate'. destruct (interp v' f).
-      ++ left. reflexivity.
-      ++ destruct (interp (override n' v') f).
-       +++ right. eexists. reflexivity.
-       +++ left. reflexivity.
-    --- unfold previous_valuation in H4. destruct H4.
-     + destruct (enumerate' f [] (n' :: prv') v') as [] eqn:eq3. 
-      ++ simpl. right. eexists. reflexivity.
-      ++ simpl. left. subst.  destruct l.
-       +++ pose H2 as H2'. destruct (n' =? s) as [] eqn:eq4 in H2'. simpl in H2'. rewrite eq4 in H2'. 
-        * apply String.eqb_eq in eq4. rewrite <- eq4. destruct (interp (override n' v')) as [] eqn:eq5.
-         ** reflexivity.
-         ** simpl. rewrite eq5. simpl. admit.
-        * simpl in H2'. rewrite eq4 in H2'. discriminate.
-       +++ unfold suffix in H2. simpl in H2. destruct (n' =? s); discriminate.
-     + unfold enumerate'. destruct (interp v' f) as [] eqn:eq3. 
-      ++ simpl. right. eexists. reflexivity.
-      ++ simpl. subst. destruct l.
-       +++ simpl in H2. destruct (n' =? s) eqn:eq4.  
-        * apply String.eqb_eq in eq4. rewrite <- eq4. destruct (interp (override n' v')) as [] eqn:eq5.
-         ** right. eexists. reflexivity.
-         ** rewrite eq3. simpl. left. reflexivity.
-        * discriminate.
-       +++ simpl in H2. replace (if n' =? s then false else false) with false in H2. discriminate. destruct (n' =? s); reflexivity.
-    --- destruct (enumeration_distance H') eqn:eq3.
-     + unfold enumeration_distance in eq3. discriminate.
-     + pose proof (
-            @enum_dist_gt0 n' s0 (s :: l) [] prv' prv'' l0 v' v'' H' eq3
-       ) as Hresult. destruct Hresult.
-       ++ apply IHnxt' in H. destruct (enumerate' f (s::l) (n'::prv') v'); destruct (enumerate' f (s::l) (n'::prv') (override n' v')) eqn:eq4.
-        +++ simpl. right. eexists. reflexivity.
-        +++ simpl. right. eexists. reflexivity.
-        +++ simpl. right. eexists. reflexivity.
-        +++ simpl. left. destruct H.
-         * unfold enumerate' in H. destruct (interp v'' f) eqn:eq5.
-          ** discriminate.
-          ** reflexivity.
-         * destruct H. discriminate.
-      ++ apply IHnxt' in H. destruct (enumerate' f (s::l) (n'::prv') v'); destruct (enumerate' f (s::l) (n'::prv') (override n' v')) eqn:eq4.
-        +++ simpl. right. eexists. reflexivity.
-        +++ simpl. right. eexists. reflexivity.
-        +++ simpl. right. eexists. reflexivity.
-        +++ simpl. left. destruct H.
-         * unfold enumerate' in H. destruct (interp v'' f) eqn:eq5.
-          ** discriminate.
-          ** reflexivity.
-         * destruct H. discriminate.
-    --- destruct (enumeration_distance H') eqn:eq3.
-     + apply enum_dist_zero in eq3. destruct eq3 as [H1' eq3]. destruct eq3 as [H2' H3']. 
-       injection H1' as []. subst. left. simpl. rewrite eq69. reflexivity.
-     + pose proof ( @enum_dist_gt0 n' s1 (s :: l) (s0 :: l0) prv' prv'' l1 v' v'' H' eq3
-                  ) as Hdist. destruct Hdist.
-       ++ apply IHnxt' in H. destruct (enumerate' f (s::l) (n'::prv') v') eqn:eq5; destruct (enumerate' f (s::l) (n'::prv') (override n' v')) eqn:eq4.
-        +++ simpl. right. eexists. reflexivity.
-        +++ simpl. right. eexists. reflexivity.
-        +++ simpl. right. eexists. reflexivity.
-        +++ simpl. left. destruct H.
-         * unfold enumerate' in H. destruct (interp v'' f) eqn:eq6.
-          ** discriminate.
-          ** assumption.
-         * destruct H. discriminate.   
-       ++ apply IHnxt' in H. destruct (enumerate' f (s::l) (n'::prv') v'); destruct (enumerate' f (s::l) (n'::prv') (override n' v')) eqn:eq4.
-        +++ simpl. right. eexists. reflexivity.
-        +++ simpl. right. eexists. reflexivity.
-        +++ simpl. right. eexists. reflexivity.
-        +++ simpl. left. destruct H.
-         * unfold enumerate' in H. destruct (interp v'' f) eqn:eq5.
-          ** discriminate.
-          ** assumption.
-         * destruct H. discriminate.
-Admitted.
+induction nxt' as [|n' nxt']; intros prv' v' nxt'' prv'' v'' H.
+- destruct (list_diff [] nxt'') eqn:eq1.
+  (* Use list_diff nxt' nxt'' = [] to prove that nxt' = nxt'' *)
+  -- apply (@enum_dist_zero [] prv' v' nxt'' prv'' v'') in H. 
+     destruct H as [H1 H]. destruct H as [H2 H3]. subst. left. reflexivity.
+     assumption.
+  -- simpl in eq1. destruct nxt'' as [|n'' nxt'''] eqn:eq2; discriminate.
+- destruct (list_diff (n' :: nxt') nxt'') eqn:eq1.
+   (* 
+    Case 1: If the difference between the enumerations is [], as before, it's implied that the two enumerations are identical
+            thus proving the goal is the same as it was in the base case.
+    Case 2: In the case where the difference is greater than [], the Lemma enum_dist_gt0 can be applied which expresses that 
+            either of the successors of the enumeration instance of the inductive hypothesis is a successor of the enumeration
+            in the goal. We can then use the inductive hypothesis on that instance to either get an assignment that satisfies
+            the formula or equality between one of the enumerations in the goal. By destructing the enumerations in the goal 
+            we conclude that either one of the enumerations leads to an assignment that satisfies the formual or both of them
+            are none, satisfying the equality branch in the goal.
+    *)
+  -- apply (@enum_dist_zero (n' :: nxt') prv' v' nxt'' prv'' v'') in H. 
+     destruct H as [H1 H]. destruct H as [H2 H3]. subst. left. reflexivity.
+     assumption.
+  -- specialize (@enum_dist_gt0'' n' s nxt' nxt'' prv' prv'' l v' v'' H eq1) as EDG.
+     destruct EDG.
+     --- apply IHnxt' in H0. unfold enumerate'.
+         (* The enumeration in the goal might correspond to a valuation that satisfies the formula*)
+         destruct (interp v' f).
+         + right. eexists. reflexivity.
+         + fold enumerate'. destruct H0.
+           ++ destruct (enumerate' f nxt' (n' :: prv') v').
+              +++ simpl. right. eexists. reflexivity.
+              +++ simpl. destruct (enumerate' f nxt' (n' :: prv') (override n' v')).
+                  * right. eexists. reflexivity.
+                  * left. subst. rewrite <- H0. reflexivity.
+           ++ destruct H0 as [v''' H0]. right. eexists. rewrite H0. simpl. reflexivity.
+     --- apply IHnxt' in H0. unfold enumerate'.
+         (* The enumeration in the goal might correspond to a valuation that satisfies the formula*)
+         destruct (interp v' f).
+         + right. eexists. reflexivity.
+         + fold enumerate'. destruct H0.
+           ++ destruct (enumerate' f nxt' (n' :: prv') v').
+              +++ simpl. right. eexists. reflexivity.
+              +++ simpl. destruct (enumerate' f nxt' (n' :: prv') (override n' v')).
+                  * right. eexists. reflexivity.
+                  * left. subst. rewrite <- H0. reflexivity.
+           ++ destruct H0 as [v''' H0]. right. rewrite H0. simpl. 
+              destruct (enumerate' f nxt' (n' :: prv') v'); simpl; eexists; reflexivity.
+Qed.
 
-Lemma true_interp_to_some_enum : forall f v', interp v' f = true -> exists v', enumerate' f [] (vars_of_form f) v' = Some v'.
+(*
+sanitize_aux v' empty_valuation (vars_of_form f1 ++ vars_of_form f2) =
+sanitize_aux v' empty_valuation (vars_of_form f1) || sanitize_aux v' empty_valuation (vars_of_form f2).
+*) 
+
+Fixpoint interp_sanitize (v' v'' : valuation) (f : form) : bool :=
+match f with
+| ? x => v'' x
+| T => true
+| F => false
+| x n y => interp_sanitize v' (sanitize v' x) x && interp_sanitize v' (sanitize v' y) y
+| x v y => interp_sanitize v' (sanitize v' x) x || interp_sanitize v' (sanitize v' y) y
+| x --> y => if interp_sanitize v' (sanitize v' x) x then interp_sanitize v' (sanitize v' y) y else true
+| ~~ x => negb (interp_sanitize v' (sanitize v' x) x)
+end.
+
+Search (In _ (nodup _ _)).
+
+Lemma inapp_left : forall {v' v'' : valuation} {x y : list string}, (forall vr, In vr (x ++ y) -> v' vr = v'' vr) -> (forall vr, In vr x -> v' vr = v'' vr).
+Proof.
+intros v' v'' x y H.
+induction x.
+- simpl in H. simpl. intros vr H'. contradiction.
+- intros vr H'. specialize (H vr). specialize (in_or_app (a::x) y vr (or_introl H')) as H''. apply H in H''. assumption.
+Qed.
+
+Lemma inapp_right : forall {v' v'' : valuation} {x y : list string}, (forall vr, In vr (x ++ y) -> v' vr = v'' vr) -> (forall vr, In vr y -> v' vr = v'' vr).
+Proof.
+intros v' v'' x y H.
+induction y.
+- simpl in H. simpl. intros vr H'. contradiction.
+- intros vr H'. specialize (H vr). specialize (in_or_app x (a::y) vr (or_intror H')) as H''. apply H in H''. assumption.
+Qed.
+
+Lemma valuation_domain_relevance : forall f v' v'', (forall vr, In vr (vars_of_form f) -> v' vr = v'' vr) -> interp v' f = interp v'' f.
+Proof.
+intros f v' v'' H.
+induction f.
+- simpl. simpl in H. specialize (H s). destruct H.
+ -- left. reflexivity.
+ -- reflexivity.
+- simpl. reflexivity.
+- simpl. reflexivity.
+- simpl. simpl in H. assert (H' : forall vr : string, In vr (vars_of_form f1 ++ vars_of_form f2) -> v' vr = v'' vr).
+                     {
+                        intro vr.
+                        rewrite <- nodup_In.
+                        apply H.
+                     }
+specialize (inapp_left H')  as L. apply IHf1 in L.
+specialize (inapp_right H') as R. apply IHf2 in R.
+rewrite L. rewrite R.
+reflexivity.
+- simpl. simpl in H. assert (H' : forall vr : string, In vr (vars_of_form f1 ++ vars_of_form f2) -> v' vr = v'' vr).
+                     {
+                        intro vr.
+                        rewrite <- nodup_In.
+                        apply H.
+                     }
+specialize (inapp_left H')  as L. apply IHf1 in L.
+specialize (inapp_right H') as R. apply IHf2 in R.
+rewrite L. rewrite R.
+reflexivity.
+- simpl. simpl in H. assert (H' : forall vr : string, In vr (vars_of_form f1 ++ vars_of_form f2) -> v' vr = v'' vr).
+                     {
+                        intro vr.
+                        rewrite <- nodup_In.
+                        apply H.
+                     }
+specialize (inapp_left H')  as L. apply IHf1 in L.
+specialize (inapp_right H') as R. apply IHf2 in R.
+rewrite L. rewrite R.
+reflexivity.
+- simpl. simpl in H. assert (H' : forall vr : string, In vr (vars_of_form f) -> v' vr = v'' vr).
+                     {
+                        intro vr.
+                        rewrite <- nodup_In.
+                        apply H.
+                     }
+apply IHf in H'. rewrite H'. reflexivity.
+Qed.
+
+Lemma interp_eq_sanitzed_interp : forall f v', interp v' f = interp (sanitize v' f) f.
+Proof.
+induction f; intros v'.
+- simpl. unfold sanitize. simpl. destruct (v' s) eqn:eq.
+  -- simpl. unfold override. simpl. rewrite String.eqb_refl. reflexivity.
+  -- simpl. unfold empty_valuation. reflexivity. 
+- reflexivity.
+- simpl. reflexivity.
+- simpl. rewrite sanitize_conj. rewrite sanitize_conj_comm. rewrite sanitize_conj. specialize (IHf1 v'). specialize (IHf2 v'). rewrite <- IHf1. rewrite <- IHf2. reflexivity.
+- simpl. rewrite sanitize_disj. rewrite sanitize_disj_comm. rewrite sanitize_disj. specialize (IHf1 v'). specialize (IHf2 v'). rewrite <- IHf1. rewrite <- IHf2. reflexivity.
+- simpl. rewrite sanitize_impl_l. rewrite sanitize_impl_r. specialize (IHf1 v'). specialize (IHf2 v'). rewrite <- IHf1. rewrite <- IHf2. reflexivity.
+- simpl. rewrite sanitize_neg. specialize (IHf v'). rewrite IHf. reflexivity.
+Qed.
+
+Lemma sani_sani : forall v' v'' c, exists v''', previous_valuation v' v''' c /\ sanitize_aux v'' v' c = v'''.
+Proof.
+intros v' v'' c. generalize dependent v'. generalize dependent v''. 
+induction c; intros v' v''.
+- simpl. eexists. split.
+  reflexivity.
+  reflexivity.
+- simpl. destruct (v' a); simpl.
+  -- specialize (IHc v' (override a v'')). destruct IHc as [v''']. destruct H as [H1 H2]. 
+     exists v'''. split.
+     left. assumption.
+     assumption.
+  -- specialize (IHc v' v''). destruct IHc as [v''']. destruct H as [H1 H2]. 
+     exists v'''. split.
+     right. assumption.
+     assumption.
+Qed.
+
+
+Lemma sanitize_sanitized : forall f v', exists v'', sanitized v'' f /\ sanitize v' f = v'' .
+Proof.
+intros f v'.
+unfold sanitized. unfold sanitize. 
+specialize (sani_sani empty_valuation v' (vars_of_form f)) as H. destruct H as [v''' H].
+exists v'''. apply H.
+Qed.
+
+
+Lemma true_interp_to_some_enum : forall f v', interp v' f = true -> exists v', sanitized v' f /\ interp v' f = true.
+Proof.
+intros f v' H.
+rewrite interp_eq_sanitzed_interp in H.
+specialize (sanitize_sanitized f v') as H'.
+destruct H' as [v'' H']. exists (v''). destruct H' as [H1' H2']. 
+subst. split; assumption.
+Qed.
+
+
+Lemma vars_of_form_all_unique : forall f, list_str_all_unique (vars_of_form f).
 Proof.
 Admitted.
 
@@ -1034,33 +961,20 @@ Lemma enumerate'_complete : forall f, satisfiable f -> exists v'', enumerate' f 
 Proof.
 intros f H. unfold satisfiable in H. destruct H as [v' H].
 apply true_interp_to_some_enum in H. destruct H as [v'' H].
-specialize (organic_enumeration_reach f (vars_of_form f) [] empty_valuation [] (vars_of_form f) v'') as H'.
+specialize (organic_enumeration_reach f (vars_of_form f) [] empty_valuation [] (rev (vars_of_form f)) v'') as H'.
 rewrite H in H'. destruct H'.
-- admit.
+- unfold previous_enumeration. 
+  split. apply suffix_nil.
+  split. apply suffix_nil.
+  split. simpl. rewrite rev_involutive. rewrite app_nil_r. reflexivity.
+  split. simpl. admit. (* list_str_all_unique (vars_of_form f) *)
+  split. rewrite rev_involutive. rewrite app_nil_r. admit.
+  admit. (* previous_valuation empty_valuation v'' (list_diff (vars_of_form f) [] *) 
 - exists v''. apply H0.
 - apply H0.
 Admitted.
 
-
-Lemma true_interp_implies_enumerate : forall v' f, interp v' f = true -> exists v'' v''' vs, enumerate f vs v'' = Some v''' /\
-                                                                         forall s, In s (vars_of_form f) -> v''' s = v' s.
-Proof.
-Admitted.
-
-
-Lemma sanitize_valuation : forall v' v'' f, interp v' f = true -> forall s, In s (vars_of_form f) -> v' s = v'' s -> interp v'' f = true.
-Proof.
-Admitted.
-
-Lemma enumerate_reaches_valuation : forall v' v'' f vs, enumerate f vs v' = Some v'' -> exists v''', enumerate f (vars_of_form f) empty_valuation = Some v'''.
-Proof.
-Admitted.
-
-Lemma enumerate_complete : forall f, satisfiable f -> exists v', enumerate f (vars_of_form f) empty_valuation = Some v'.
-Proof.
-intros f H.  
-      
- 
+       
 
 Lemma no_var_impl_empty_valn : forall f v', interp v' f = true -> (vars_of_form f) = [] -> enumerate f (vars_of_form f) empty_valuation = Some empty_valuation.
 Proof.
