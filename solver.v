@@ -819,21 +819,6 @@ induction nxt' as [|n' nxt']; intros prv' v' nxt'' prv'' v'' H.
               destruct (enumerate' f nxt' (n' :: prv') v'); simpl; eexists; reflexivity.
 Qed.
 
-(*
-sanitize_aux v' empty_valuation (vars_of_form f1 ++ vars_of_form f2) =
-sanitize_aux v' empty_valuation (vars_of_form f1) || sanitize_aux v' empty_valuation (vars_of_form f2).
-*) 
-
-Fixpoint interp_sanitize (v' v'' : valuation) (f : form) : bool :=
-match f with
-| ? x => v'' x
-| T => true
-| F => false
-| x n y => interp_sanitize v' (sanitize v' x) x && interp_sanitize v' (sanitize v' y) y
-| x v y => interp_sanitize v' (sanitize v' x) x || interp_sanitize v' (sanitize v' y) y
-| x --> y => if interp_sanitize v' (sanitize v' x) x then interp_sanitize v' (sanitize v' y) y else true
-| ~~ x => negb (interp_sanitize v' (sanitize v' x) x)
-end.
 
 Search (In _ (nodup _ _)).
 
@@ -901,18 +886,86 @@ reflexivity.
 apply IHf in H'. rewrite H'. reflexivity.
 Qed.
 
-Lemma interp_eq_sanitzed_interp : forall f v', interp v' f = interp (sanitize v' f) f.
+
+Lemma sanitize_aux_use_acc : forall v' v'' c vr, sanitize_aux v' v'' c vr = v'' vr || sanitize_aux v' v'' c vr.
+intros v' v'' c. generalize dependent v'. generalize dependent v''. induction c; intros v'' v' vr.
+- simpl. destruct (v'' vr); simpl; reflexivity.
+- simpl. destruct (v' a) eqn:eq; simpl.
+  -- specialize (IHc (override a v'') v' vr) as H. destruct (a =? vr) eqn:eq1.
+     --- simpl in H. rewrite H. unfold override.  rewrite eq1. simpl. rewrite Bool.orb_true_r. reflexivity.
+     --- rewrite H. unfold override. rewrite eq1. rewrite orb_assoc. rewrite orb_diag. reflexivity.
+  -- specialize (IHc v'' v' vr). apply IHc.
+Qed.
+
+Lemma sanitize_aux_override_true : forall v' v'' c vr, sanitize_aux v' (override vr v'') c vr = true.
 Proof.
-induction f; intros v'.
-- simpl. unfold sanitize. simpl. destruct (v' s) eqn:eq.
-  -- simpl. unfold override. simpl. rewrite String.eqb_refl. reflexivity.
-  -- simpl. unfold empty_valuation. reflexivity. 
-- reflexivity.
-- simpl. reflexivity.
-- simpl. rewrite sanitize_conj. rewrite sanitize_conj_comm. rewrite sanitize_conj. specialize (IHf1 v'). specialize (IHf2 v'). rewrite <- IHf1. rewrite <- IHf2. reflexivity.
-- simpl. rewrite sanitize_disj. rewrite sanitize_disj_comm. rewrite sanitize_disj. specialize (IHf1 v'). specialize (IHf2 v'). rewrite <- IHf1. rewrite <- IHf2. reflexivity.
-- simpl. rewrite sanitize_impl_l. rewrite sanitize_impl_r. specialize (IHf1 v'). specialize (IHf2 v'). rewrite <- IHf1. rewrite <- IHf2. reflexivity.
-- simpl. rewrite sanitize_neg. specialize (IHf v'). rewrite IHf. reflexivity.
+intros v' v'' c vr.
+specialize (sanitize_aux_use_acc v' (override vr v'') c vr) as H.
+rewrite H. unfold override. rewrite String.eqb_refl. simpl. reflexivity.
+Qed.
+
+Lemma sanitize_aux_remove_override : forall v' v'' a c vr, sanitize_aux v' (override a v'') c vr = 
+                                                         override a v'' vr || sanitize_aux v' v'' c vr.
+Proof.
+intros v' v'' a c. 
+generalize dependent v'. generalize dependent v''. generalize dependent a.
+induction c; intros a' v'' v' vr.
+- simpl. unfold override. destruct (a' =? vr).
+  -- simpl. reflexivity.
+  -- rewrite orb_diag. reflexivity.
+- simpl. destruct (v' a) eqn:eq; simpl.
+  -- specialize (IHc a (override a' v'') v' vr) as H. rewrite H.
+     specialize (IHc a v'' v' vr) as H'. rewrite H'.
+     rewrite orb_assoc. unfold override. destruct (a =? vr).
+     --- rewrite orb_true_l. rewrite  orb_true_r. simpl. reflexivity.
+     --- destruct (a' =? vr) eqn:eq2.
+         + simpl. reflexivity.
+         + specialize (IHc a' v'' v' vr) as H''. unfold override in H''. rewrite H''. rewrite eq2. rewrite orb_assoc. reflexivity.
+   -- apply IHc.
+Qed.
+
+Lemma sanitize_aux_target_false : forall v' c vr, v' vr = false -> sanitize_aux v' empty_valuation c vr = false.
+Proof.
+intros v' c vr.
+generalize dependent v'. induction c; intros v' H.
+- simpl. unfold empty_valuation. reflexivity.
+- simpl. destruct (v' a) eqn:eq1; simpl.
+  -- rewrite sanitize_aux_remove_override. unfold override.
+     destruct (a =? vr) eqn:eq2.
+     --- apply String.eqb_eq in eq2. subst. rewrite eq1 in H. discriminate.
+     --- unfold empty_valuation. simpl. apply IHc. assumption.
+  -- apply IHc. assumption.
+Qed.
+
+Lemma sanitize_aux_def : forall c vr v', In vr c -> v' vr = sanitize_aux v' empty_valuation c vr.
+Proof.
+induction c; intros vr v' H.
+- simpl in H. contradiction.
+- simpl. destruct (v' a) eqn:eq. simpl in H.
+  -- destruct H; simpl.
+     --- subst. symmetry. rewrite eq. apply sanitize_aux_override_true. 
+     --- rewrite sanitize_aux_remove_override. unfold override. destruct (a =? vr) eqn:eq1.
+         + apply String.eqb_eq in eq1. subst. simpl. assumption.
+         + simpl. apply IHc. assumption.
+  -- simpl.  destruct H.
+     --- subst. specialize (sanitize_aux_target_false v' c vr eq) as H'. symmetry. rewrite eq. apply H'.
+     --- apply IHc. assumption.
+Qed.
+
+
+Lemma sanitize_def : forall f v' vr, In vr (vars_of_form f) -> v' vr = sanitize v' f vr.
+Proof.
+intros f v' vr H.
+unfold sanitize.
+specialize (sanitize_aux_def (vars_of_form f) vr v' H) as H'. apply H'.
+Qed.
+
+Lemma interp_eq_sanitized_interp : forall f v', interp v' f = interp (sanitize v' f) f.
+Proof.
+intros f v'.
+specialize (sanitize_def f v') as H.
+specialize (valuation_domain_relevance f v' (sanitize v' f) H) as H'.
+assumption.
 Qed.
 
 Lemma sani_sani : forall v' v'' c, exists v''', previous_valuation v' v''' c /\ sanitize_aux v'' v' c = v'''.
@@ -946,7 +999,7 @@ Qed.
 Lemma true_interp_to_some_enum : forall f v', interp v' f = true -> exists v', sanitized v' f /\ interp v' f = true.
 Proof.
 intros f v' H.
-rewrite interp_eq_sanitzed_interp in H.
+rewrite interp_eq_sanitized_interp in H.
 specialize (sanitize_sanitized f v') as H'.
 destruct H' as [v'' H']. exists (v''). destruct H' as [H1' H2']. 
 subst. split; assumption.
@@ -962,7 +1015,7 @@ Proof.
 intros f H. unfold satisfiable in H. destruct H as [v' H].
 apply true_interp_to_some_enum in H. destruct H as [v'' H].
 specialize (organic_enumeration_reach f (vars_of_form f) [] empty_valuation [] (rev (vars_of_form f)) v'') as H'.
-rewrite H in H'. destruct H'.
+destruct H'.
 - unfold previous_enumeration. 
   split. apply suffix_nil.
   split. apply suffix_nil.
