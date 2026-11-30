@@ -296,22 +296,22 @@ intros f2 v' H.
 - repeat eexists. instantiate (1 := v').  instantiate (1 := v'). instantiate (1 := []). simpl. simpl in H. rewrite H. reflexivity.
 Qed.
 
-Fixpoint suffix_aux (t q : list string) : bool :=
-match t, q with 
-   | [], [] => true
-   | h1 :: t1, h2 :: t2 => if String.eqb h1 h2 then suffix_aux t1 t2 else false
-   | _, _ => false
+Fixpoint list_str_equal (l1 l2 : list string) : bool :=
+match l1, l2 with
+| [], [] => true
+| h1 :: t1, h2 :: t2 => if String.eqb h1 h2 then list_str_equal t1 t2 else false
+| _, _ => false
 end.
 
 Fixpoint suffix (t q : list string) : bool :=
 match q with 
 | [] => true
 | _ => match t with 
-        | h :: t' => if suffix_aux t q then true else suffix t' q
+        | h :: t' => if list_str_equal t q then true else suffix t' q
         | [] => false
        end
 end.
-
+ 
 
 Example suffix1 : suffix ["a"; "b"; "c"] ["c"] = true.
 Proof. simpl. reflexivity. Qed.
@@ -329,13 +329,6 @@ match t,q with
 | _, _ => false
 end.
 
-Fixpoint list_str_equal (l1 l2 : list string) : bool :=
-match l1, l2 with
-| [], [] => true
-| h1 :: t1, h2 :: t2 => if String.eqb h1 h2 then list_str_equal t1 t2 else false
-| _, _ => false
-end.
-
 Fixpoint list_str_forall (l : list string) (pred : string -> bool) : bool :=
 match l with
 | [] => true
@@ -348,11 +341,24 @@ Proof. induction l.
 - simpl. reflexivity.
 Qed.
 
-Lemma suffix_aux_refl : forall l, suffix_aux l l = true.
+Lemma list_str_equal_refl : forall l, list_str_equal l l = true.
 Proof.
 induction l.
 - simpl. reflexivity.
 - simpl. rewrite String.eqb_refl. apply IHl.
+Qed.
+
+Lemma list_str_equal_eq : forall l' l'', list_str_equal l' l'' = true -> l' = l''.
+Proof.
+induction l'; intros l'' H.
+- destruct l''.
+  -- reflexivity.
+  -- discriminate.
+- destruct l''.
+  -- simpl in H. discriminate.
+  -- simpl in H. destruct (a =? s) eqn:eq.
+     --- apply String.eqb_eq in eq. apply IHl' in H. subst. reflexivity.
+     --- discriminate.
 Qed.
 
 Lemma suffix_refl : forall l, suffix l l = true.
@@ -360,7 +366,7 @@ Proof.
 intros l.
 unfold suffix. destruct l.
 - reflexivity.
-- rewrite suffix_aux_refl. reflexivity.
+- rewrite list_str_equal_refl. reflexivity.
 Qed.
 
 Lemma if_same : forall {A : Type} (x : bool) (y : Type), (if x then y else y) = y.
@@ -686,7 +692,7 @@ intros l' l''. generalize dependent l'. induction l''. intros l'.
 - simpl. destruct l'.
   -- reflexivity.
   -- destruct (a =? s).
-     --- destruct (suffix_aux (l'' ++ s :: l') l').
+     --- destruct (list_str_equal (l'' ++ s :: l') l').
          + reflexivity.
          + apply IHl''.
       --- apply IHl''.
@@ -698,6 +704,7 @@ Proof.
 induction l'; reflexivity.
 Qed.
 
+
 Lemma list_diff_nil : forall l', list_diff l' [] = l'.
 Proof. induction l'; reflexivity. Qed.
 
@@ -705,10 +712,44 @@ Lemma suffix_heads_diff : forall h' l' h'' l'', suffix (h' :: l') (h'' :: l'') =
 Proof.
 Admitted.
 
-Lemma app_and_suffix : forall l1' l2' l1'' l2'', l1' ++ l2' = l1'' ++ l2'' -> suffix l2' l2'' = true -> suffix l1'' l1' = true.
+Lemma suffix_remove_head : forall l' h' t', suffix l' (h' :: t') = true -> suffix l' t' = true.
 Proof.
-intros l1' l2' l1'' l2'' H' H''.
-Admitted.
+intros l' h' t'.
+generalize dependent t'. generalize dependent h'.
+induction l'; intros h' t' H.
+- simpl in H. discriminate.
+- destruct t' as [| ht' t'].
+  -- simpl. reflexivity.
+  -- simpl in H. destruct (a =? h') eqn:eq1.
+     --- destruct (list_str_equal l' (ht' :: t')) eqn:eq2.  
+         + apply list_str_equal_eq in eq2. subst. unfold suffix.
+           destruct (list_str_equal (a :: ht' :: t') (ht' :: t')).
+           ++ reflexivity.
+           ++ rewrite list_str_equal_refl. reflexivity.
+         + apply IHl' in H. unfold suffix. destruct (list_str_equal (a :: l') (ht' :: t')).
+           ++ reflexivity.
+           ++ fold suffix. assumption.
+     --- apply IHl' in H. unfold suffix. destruct (list_str_equal (a :: l') (ht' :: t')).
+         + reflexivity.
+         + fold suffix. assumption.
+Qed.
+
+Lemma suffix_replace : forall l' l'', suffix l' l'' = true -> exists c, l' = c ++ l''.
+Proof.
+induction l'; intros l'' H.
+- simpl in H. destruct l''.
+  -- exists []. simpl. reflexivity.
+  -- discriminate.
+- destruct l''. 
+  -- exists (a :: l'). rewrite app_nil_r. reflexivity.
+  -- simpl in H. destruct (a =? s) eqn:eq1. 
+     --- apply String.eqb_eq in eq1. destruct (list_str_equal l' l'') eqn:eq2.
+         + apply list_str_equal_eq in eq2. subst. exists []. simpl. reflexivity. 
+         + apply IHl' in H. destruct H as [c']. exists (a::c').
+           simpl. subst. reflexivity.
+     --- apply IHl' in H. destruct H as [c']. exists (a::c'). subst. reflexivity.
+Qed.
+
 
 Lemma suffix_rev : forall l' l'', suffix (rev l') (rev l'') = suffix l' l''.
 Proof.
@@ -746,9 +787,10 @@ unfold previous_enumeration. destruct nxt'' as [|n'' nxt'''] eqn:eq1.
      simpl in H6. destruct H6.
      --- right. split.  apply String.eqb_neq in eq2. specialize (suffix_heads_diff h nxt' n'' nxt''' H2 eq2) as H'. 
                         assert (eq3: rev prv' ++ h :: nxt' = (rev prv' ++ [h]) ++ nxt'). { rewrite <- app_assoc. simpl. reflexivity. } rewrite eq3 in H3.
-                        specialize (app_and_suffix (rev prv' ++ [h]) nxt' (rev prv'') (n'' :: nxt''') H3 H') as H''. 
-                        assert (eq4: rev prv' ++ [h] = rev (h :: prv')) by reflexivity. rewrite eq4 in H''. rewrite suffix_rev in H''. 
-                        apply H''.
+                        specialize (suffix_replace nxt' (n'' :: nxt''') H') as H''. destruct H'' as [c]. rewrite H0 in H3. rewrite app_assoc in H3. specialize (app_inv_tail (n'' :: nxt''') ((rev prv' ++ [h]) ++ c) (rev prv'') H3) as H3'. 
+                        rewrite <- app_assoc in H3'. simpl in H3'. apply (f_equal (@rev _)) in H3'.
+                        rewrite rev_app_distr in H3'.  repeat rewrite rev_involutive in H3'. rewrite <- H3'. simpl. rewrite <- app_assoc. simpl. 
+                        apply suffix_pattern.
          split. eapply suffix_heads_diff. apply H2. apply String.eqb_neq in eq2. apply eq2.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
@@ -756,9 +798,10 @@ unfold previous_enumeration. destruct nxt'' as [|n'' nxt'''] eqn:eq1.
          assumption.
      --- left. split.  apply String.eqb_neq in eq2. specialize (suffix_heads_diff h nxt' n'' nxt''' H2 eq2) as H'. 
                         assert (eq3: rev prv' ++ h :: nxt' = (rev prv' ++ [h]) ++ nxt'). { rewrite <- app_assoc. simpl. reflexivity. } rewrite eq3 in H3.
-                        specialize (app_and_suffix (rev prv' ++ [h]) nxt' (rev prv'') (n'' :: nxt''') H3 H') as H''. 
-                        assert (eq4: rev prv' ++ [h] = rev (h :: prv')) by reflexivity. rewrite eq4 in H''. rewrite suffix_rev in H''. 
-                        apply H''.
+                        specialize (suffix_replace nxt' (n'' :: nxt''') H') as H''. destruct H'' as [c]. rewrite H0 in H3. rewrite app_assoc in H3. specialize (app_inv_tail (n'' :: nxt''') ((rev prv' ++ [h]) ++ c) (rev prv'') H3) as H3'. 
+                        rewrite <- app_assoc in H3'. simpl in H3'. apply (f_equal (@rev _)) in H3'.
+                        rewrite rev_app_distr in H3'.  repeat rewrite rev_involutive in H3'. rewrite <- H3'. simpl. rewrite <- app_assoc. simpl. 
+                        apply suffix_pattern.
          split. eapply suffix_heads_diff. apply H2. apply String.eqb_neq in eq2. apply eq2.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
