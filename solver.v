@@ -1061,9 +1061,36 @@ intros v' f.
 unfold sanitize. apply initial_valuation_aux.
 Qed.
 
+Lemma not_in_implies_list_str_forall_diff : forall c l, ~ In c l -> list_str_forall l (fun x : string => negb (c =? x)) = true.
+Proof.
+intros c. induction l; intros H.
+- simpl. reflexivity.
+- simpl in H. unfold not in H. simpl. destruct (c =? a) eqn:eq; simpl.
+  -- apply String.eqb_eq in eq. exfalso. apply H. left. symmetry. assumption.
+  -- apply String.eqb_neq in eq. (* AI *) pose proof (fun H' => H (or_intror H')) as H'. unfold not in IHl. apply IHl in H'. assumption.
+Qed.
+
+Lemma nodup_implies_list_str_all_unique : forall c, list_str_all_unique_aux (nodup string_dec c) = true.
+induction c.
+- simpl. unfold list_str_all_unique. simpl. reflexivity.
+- simpl. destruct (in_dec string_dec a c) as [L | R] eqn:eq.
+  -- assumption.
+  -- unfold list_str_all_unique_aux. unfold list_str_all_unique_aux. (* AI *) pose proof (fun H' => R (proj1 (nodup_In string_dec c a) H')) as R'. specialize (not_in_implies_list_str_forall_diff a (nodup string_dec c) R') as H.
+     rewrite H. simpl. apply IHc.
+Qed.
+
 Lemma vars_of_form_all_unique : forall f, list_str_all_unique (vars_of_form f).
 Proof.
-
+intros f. 
+induction f.
+- simpl. reflexivity.
+- simpl. reflexivity.
+- simpl. reflexivity.
+- simpl. apply nodup_implies_list_str_all_unique.
+- simpl. apply nodup_implies_list_str_all_unique.
+- simpl. apply nodup_implies_list_str_all_unique.
+- simpl. apply nodup_implies_list_str_all_unique.
+Qed.
 
 Lemma enumerate'_complete : forall f, satisfiable f -> exists v'', enumerate' f (vars_of_form f) [] empty_valuation = Some v''.
 Proof.
@@ -1074,12 +1101,12 @@ destruct H'.
   split. apply suffix_nil.
   split. apply suffix_nil.
   split. simpl. rewrite rev_involutive. rewrite app_nil_r. reflexivity.
-  split. simpl. admit. (* list_str_all_unique (vars_of_form f) *)
-  split. rewrite rev_involutive. rewrite app_nil_r.  (* list_str_all_unique (vars_of_form f) *) admit.
+  split. simpl. apply vars_of_form_all_unique.
+  split. rewrite rev_involutive. rewrite app_nil_r.  apply vars_of_form_all_unique.
   rewrite list_diff_nil. apply initial_valuation.
 - unfold enumerate' in H0. rewrite H in H0. fold enumerate' in H0. eexists. apply H0.
-Admitted.
-
+- assumption.
+Qed.
 
 Lemma interp_true_impl_exists_valn : forall f v', interp v' f = true -> exists v'', find_valuation f = Some v''.
 Proof.
