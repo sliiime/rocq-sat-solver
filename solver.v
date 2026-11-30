@@ -69,19 +69,19 @@ let aux (f : form) : list string :=
  end  
 in f |> aux |> (List.nodup string_dec).
 
-Fixpoint enumerate (f : form) (vars : list string) (valn : valuation) : option valuation := 
- match interp valn f with 
- | true  => Some valn
- | false => match vars with 
-            | [] => None
-            | h :: t => ordered_opts (enumerate f t valn) 
-                                     (enumerate f t (override h valn))
-            end
- end.
+Fixpoint enumerate (f : form) (nxt prv : list string) (valn : valuation) : option valuation :=
+match interp valn f with
+| true  => Some valn
+| false => match nxt with 
+           | []         => None
+           | (n'::nxt') => ordered_opts (enumerate f nxt' (n'::prv) valn)
+                                        (enumerate f nxt' (n'::prv) (override n' valn))
+           end
+end.
 
 Definition find_valuation (f : form) : option valuation := 
 let vars := vars_of_form f in 
-enumerate f vars empty_valuation. 
+enumerate f vars [] empty_valuation. 
 
 Definition solver (f : form) : bool := 
 match find_valuation f with 
@@ -106,21 +106,19 @@ Proof. reflexivity. Qed.
    Induction is used on the list of variables that are used in the expression. 
 *)
 
-Lemma enumerate_sound : forall f vs valn valn', enumerate f vs valn = Some valn' -> interp valn' f = true.
-Proof.
-intros f vs. generalize dependent f. induction vs; intros f valn valn' H.
-- simpl. destruct (interp valn f) as [] eqn:eq1.
- -- simpl in H. destruct (interp valn f) as [] eqn:eq2.
-  --- injection H as H'. rewrite <- H'. apply eq2.
-  --- discriminate.
- -- simpl in H. destruct (interp valn f) as [] eqn:eq2.
-  --- discriminate.
-  --- discriminate.
-- simpl in H. destruct (interp valn f) as [] eqn:eq2.
- -- injection H as H'. rewrite <- H'. apply eq2.
- -- unfold ordered_opts in H. destruct (enumerate f vs valn) as [] eqn:eq3.
-  --- injection H as H'. rewrite <- H'. apply IHvs in eq3. apply eq3.
-  --- apply IHvs in H. apply H.
+Lemma enumerate_sound : forall f nxt prv v' v'', enumerate f nxt prv v' = Some v'' -> interp v'' f = true.
+Proof. 
+intros f nxt. generalize dependent f. induction nxt; intros f prv v' v'' H.
+- simpl in H. destruct (interp v' f) eqn:eq.
+  -- injection H as H. subst. assumption.
+  -- discriminate.
+- simpl in H. destruct (interp v' f) eqn:eq1. 
+  -- injection H as H. subst. assumption.
+  -- destruct (enumerate f nxt (a :: prv) v') eqn:eq2.
+     --- apply IHnxt in eq2. simpl in H. injection H as H. subst. assumption.
+     --- simpl. destruct (enumerate f nxt (a :: prv) (override a v')) eqn:eq3.
+         + simpl in H. injection H as H. apply IHnxt in eq3. subst. assumption.  
+         + simpl in H. discriminate.
 Qed. 
 
 Lemma find_valuation_sound : forall f v', find_valuation f = Some v' -> interp v' f = true.
@@ -218,13 +216,6 @@ Proof. simpl. reflexivity. Qed.
 
 Example suffix3: suffix ["q";"w";"e";"r";"t";"e";"x"] ["r";"t";"e"] = false.
 Proof. simpl. reflexivity. Qed.
-
-Fixpoint prefix (t q : list string) : bool :=
-match t,q with 
-| _, [] => true
-| h1 :: t1, h2 :: t2 => if String.eqb h1 h2 then prefix t1 t2 else false
-| _, _ => false
-end.
 
 Fixpoint list_str_forall (l : list string) (pred : string -> bool) : bool :=
 match l with
@@ -379,17 +370,6 @@ forall v' f, interp v' f = true -> exists v'', enumerate f [] (vars_of_form f) v
 
 *)
 
-
-
-Fixpoint enumerate' (f : form) (nxt prv : list string) (valn : valuation) : option valuation :=
-match interp valn f with
-| true  => Some valn
-| false => match nxt with 
-           | []         => None
-           | (n'::nxt') => ordered_opts (enumerate' f nxt' (n'::prv) valn)
-                                        (enumerate' f nxt' (n'::prv) (override n' valn))
-           end
-end.
 
 (*
   guarantee v'' suffix of v' and element uniqueness in v' v''
@@ -706,8 +686,8 @@ Qed.
          
 Lemma organic_enumeration_reach : forall f nxt' prv' v' nxt'' prv'' v'',
                                   previous_enumeration nxt' prv' v' nxt'' prv'' v'' ->
-                                  enumerate' f nxt' prv' v' = enumerate' f nxt'' prv'' v'' \/
-                                  exists v''', enumerate' f nxt' prv' v' = Some v'''.
+                                  enumerate f nxt' prv' v' = enumerate f nxt'' prv'' v'' \/
+                                  exists v''', enumerate f nxt' prv' v' = Some v'''.
 Proof.
 induction nxt' as [|n' nxt']; intros prv' v' nxt'' prv'' v'' H.
 - destruct (list_diff [] nxt'') eqn:eq1.
@@ -732,29 +712,29 @@ induction nxt' as [|n' nxt']; intros prv' v' nxt'' prv'' v'' H.
      assumption.
   -- specialize (@enum_dist_gt0'' n' s nxt' nxt'' prv' prv'' l v' v'' H eq1) as EDG.
      destruct EDG.
-     --- apply IHnxt' in H0. unfold enumerate'.
+     --- apply IHnxt' in H0. unfold enumerate.
          (* The enumeration in the goal might correspond to a valuation that satisfies the formula*)
          destruct (interp v' f).
          + right. eexists. reflexivity.
-         + fold enumerate'. destruct H0.
-           ++ destruct (enumerate' f nxt' (n' :: prv') v').
+         + fold enumerate. destruct H0.
+           ++ destruct (enumerate f nxt' (n' :: prv') v').
               +++ simpl. right. eexists. reflexivity.
-              +++ simpl. destruct (enumerate' f nxt' (n' :: prv') (override n' v')).
+              +++ simpl. destruct (enumerate f nxt' (n' :: prv') (override n' v')).
                   * right. eexists. reflexivity.
                   * left. subst. rewrite <- H0. reflexivity.
            ++ destruct H0 as [v''' H0]. right. eexists. rewrite H0. simpl. reflexivity.
-     --- apply IHnxt' in H0. unfold enumerate'.
+     --- apply IHnxt' in H0. unfold enumerate.
          (* The enumeration in the goal might correspond to a valuation that satisfies the formula*)
          destruct (interp v' f).
          + right. eexists. reflexivity.
-         + fold enumerate'. destruct H0.
-           ++ destruct (enumerate' f nxt' (n' :: prv') v').
+         + fold enumerate. destruct H0.
+           ++ destruct (enumerate f nxt' (n' :: prv') v').
               +++ simpl. right. eexists. reflexivity.
-              +++ simpl. destruct (enumerate' f nxt' (n' :: prv') (override n' v')).
+              +++ simpl. destruct (enumerate f nxt' (n' :: prv') (override n' v')).
                   * right. eexists. reflexivity.
                   * left. subst. rewrite <- H0. reflexivity.
            ++ destruct H0 as [v''' H0]. right. rewrite H0. simpl. 
-              destruct (enumerate' f nxt' (n' :: prv') v'); simpl; eexists; reflexivity.
+              destruct (enumerate f nxt' (n' :: prv') v'); simpl; eexists; reflexivity.
 Qed.
 
 
@@ -989,7 +969,7 @@ induction f.
 - simpl. apply nodup_implies_list_str_all_unique.
 Qed.
 
-Lemma enumerate'_complete : forall f, satisfiable f -> exists v'', enumerate' f (vars_of_form f) [] empty_valuation = Some v''.
+Lemma enumerate_complete : forall f, satisfiable f -> exists v'', enumerate f (vars_of_form f) [] empty_valuation = Some v''.
 Proof.
 intros f H.  unfold satisfiable in H. destruct H as [v' H]. rewrite interp_eq_sanitized_interp in H.
 specialize (organic_enumeration_reach f (vars_of_form f) [] empty_valuation [] (rev (vars_of_form f)) (sanitize v' f)) as H'.
@@ -1001,14 +981,13 @@ destruct H'.
   split. simpl. apply vars_of_form_all_unique.
   split. rewrite rev_involutive. rewrite app_nil_r.  apply vars_of_form_all_unique.
   rewrite list_diff_nil. apply initial_valuation.
-- unfold enumerate' in H0. rewrite H in H0. fold enumerate' in H0. eexists. apply H0.
+- unfold enumerate in H0. rewrite H in H0. fold enumerate in H0. eexists. apply H0.
 - assumption.
 Qed.
 
 Lemma interp_true_impl_exists_valn : forall f v', interp v' f = true -> exists v'', find_valuation f = Some v''.
 Proof.
 Admitted.
-
 
 Lemma solver_opt_equivalent : forall f, solver (optimise f) = true <-> satisfiable f.
 Proof.  
