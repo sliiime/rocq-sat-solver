@@ -710,7 +710,10 @@ Proof. induction l'; reflexivity. Qed.
 
 Lemma suffix_heads_diff : forall h' l' h'' l'', suffix (h' :: l') (h'' :: l'') = true -> h' <> h'' -> suffix l' (h'' :: l'') = true.
 Proof.
-Admitted.
+intros h' l'. generalize dependent h'. induction l'; intros h' h'' l'' H H'.
+- simpl in H. apply String.eqb_neq in H'. rewrite H' in H. discriminate.
+- apply String.eqb_neq in H'. unfold suffix in H. unfold list_str_equal in H. rewrite H' in H.  simpl. assumption.
+Qed.
 
 Lemma suffix_remove_head : forall l' h' t', suffix l' (h' :: t') = true -> suffix l' t' = true.
 Proof.
@@ -749,11 +752,6 @@ induction l'; intros l'' H.
            simpl. subst. reflexivity.
      --- apply IHl' in H. destruct H as [c']. exists (a::c'). subst. reflexivity.
 Qed.
-
-
-Lemma suffix_rev : forall l' l'', suffix (rev l') (rev l'') = suffix l' l''.
-Proof.
-Admitted.
 
 
 Lemma enum_dist_gt0'': forall {n' h : string} {nxt' nxt'' prv' prv'' t : list string} {v' v'' : valuation} 
@@ -1065,7 +1063,7 @@ Qed.
 
 Lemma vars_of_form_all_unique : forall f, list_str_all_unique (vars_of_form f).
 Proof.
-Admitted.
+
 
 Lemma enumerate'_complete : forall f, satisfiable f -> exists v'', enumerate' f (vars_of_form f) [] empty_valuation = Some v''.
 Proof.
