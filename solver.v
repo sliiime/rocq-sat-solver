@@ -1005,6 +1005,20 @@ destruct H' as [v'' H']. exists (v''). destruct H' as [H1' H2'].
 subst. split; assumption.
 Qed.
 
+Lemma initial_valuation_aux : forall v' v'' c, previous_valuation v'' (sanitize_aux v' v'' c) c.
+Proof.
+intros v' v'' c. generalize dependent v''.  generalize dependent v'. induction c; intros v' v''.
+- simpl. reflexivity.
+- simpl. destruct (v' a) eqn:eq; simpl.
+  -- specialize (IHc v' (override a v'')) as H. left. apply H.
+  -- right. apply IHc.
+Qed.
+
+Lemma initial_valuation : forall v' f, previous_valuation empty_valuation (sanitize v' f) (vars_of_form f).
+Proof.
+intros v' f.
+unfold sanitize. apply initial_valuation_aux.
+Qed.
 
 Lemma vars_of_form_all_unique : forall f, list_str_all_unique (vars_of_form f).
 Proof.
@@ -1012,36 +1026,23 @@ Admitted.
 
 Lemma enumerate'_complete : forall f, satisfiable f -> exists v'', enumerate' f (vars_of_form f) [] empty_valuation = Some v''.
 Proof.
-intros f H. unfold satisfiable in H. destruct H as [v' H].
-apply true_interp_to_some_enum in H. destruct H as [v'' H].
-specialize (organic_enumeration_reach f (vars_of_form f) [] empty_valuation [] (rev (vars_of_form f)) v'') as H'.
+intros f H.  unfold satisfiable in H. destruct H as [v' H]. rewrite interp_eq_sanitized_interp in H.
+specialize (organic_enumeration_reach f (vars_of_form f) [] empty_valuation [] (rev (vars_of_form f)) (sanitize v' f)) as H'.
 destruct H'.
 - unfold previous_enumeration. 
   split. apply suffix_nil.
   split. apply suffix_nil.
   split. simpl. rewrite rev_involutive. rewrite app_nil_r. reflexivity.
   split. simpl. admit. (* list_str_all_unique (vars_of_form f) *)
-  split. rewrite rev_involutive. rewrite app_nil_r. admit.
-  admit. (* previous_valuation empty_valuation v'' (list_diff (vars_of_form f) [] *) 
-- exists v''. apply H0.
-- apply H0.
+  split. rewrite rev_involutive. rewrite app_nil_r.  (* list_str_all_unique (vars_of_form f) *) admit.
+  rewrite list_diff_nil. apply initial_valuation.
+- unfold enumerate' in H0. rewrite H in H0. fold enumerate' in H0. eexists. apply H0.
 Admitted.
 
-       
-
-Lemma no_var_impl_empty_valn : forall f v', interp v' f = true -> (vars_of_form f) = [] -> enumerate f (vars_of_form f) empty_valuation = Some empty_valuation.
-Proof.
-intros f v' H1 H2.
-rewrite H2. simpl. unfold interp in H1. Admitted.
- 
-(* Lemma interp_true_impl_exists_valn : forall f v' interp v' f = true -> exists v'', find_valuation f = Some v'' 
-   Given `interp_true_impl_exists_valn`
-*)
 
 Lemma interp_true_impl_exists_valn : forall f v', interp v' f = true -> exists v'', find_valuation f = Some v''.
 Proof.
 Admitted.
-
 
 
 Lemma solver_opt_equivalent : forall f, solver (optimise f) = true <-> satisfiable f.
