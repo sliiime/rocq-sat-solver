@@ -528,7 +528,6 @@ let fix enumeration_distance_aux (nxt' nxt'' : list string) : list string :=
 in enumeration_distance_aux nxt' nxt''.
 
 
-
 Lemma enum_dist_zero : forall nxt' prv' v' nxt'' prv'' v'' {enum : (previous_enumeration nxt' prv' v' nxt'' prv'' v'')}, 
                                                             list_diff nxt' nxt''  = [] -> 
                                                             nxt' = nxt'' /\ prv' = prv'' /\ v' = v''.
@@ -631,7 +630,7 @@ induction l'; intros l'' H.
 Qed.
 
 
-Lemma enum_dist_gt0'': forall {n' h : string} {nxt' nxt'' prv' prv'' t : list string} {v' v'' : valuation} 
+Lemma enum_dist_gt0: forall {n' h : string} {nxt' nxt'' prv' prv'' t : list string} {v' v'' : valuation} 
                              (enum : previous_enumeration (n'::nxt') prv' v' nxt'' prv'' v''), 
                               list_diff (n'::nxt') nxt'' = h :: t -> previous_enumeration nxt' (n'::prv') v' nxt'' prv'' v'' \/
                               previous_enumeration nxt' (n'::prv') (override n' v') nxt'' prv'' v''. 
@@ -710,7 +709,7 @@ induction nxt' as [|n' nxt']; intros prv' v' nxt'' prv'' v'' H.
   -- apply (@enum_dist_zero (n' :: nxt') prv' v' nxt'' prv'' v'') in H. 
      destruct H as [H1 H]. destruct H as [H2 H3]. subst. left. reflexivity.
      assumption.
-  -- specialize (@enum_dist_gt0'' n' s nxt' nxt'' prv' prv'' l v' v'' H eq1) as EDG.
+  -- specialize (@enum_dist_gt0 n' s nxt' nxt'' prv' prv'' l v' v'' H eq1) as EDG.
      destruct EDG.
      --- apply IHnxt' in H0. unfold enumerate.
          (* The enumeration in the goal might correspond to a valuation that satisfies the formula*)
