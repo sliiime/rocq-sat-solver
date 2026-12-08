@@ -201,12 +201,22 @@ Qed.
 
    True or X       = True
    X or True       = True
+   False or X      = X
+   X or False      = X
+   False or False  = False
    False and False = False 
    True and True   = True
    False and X     = False
    X and False     = False
+   True and X      = X
+   X and True      = X
    False -> X      = True
-   True  -> False  = False *)
+   True  -> X      = X
+   X  -> False     = ~ X
+   True  -> False  = False 
+   True -> True    = True
+   False -> True   = True
+*)
 Fixpoint optimise (f : form) : form :=
 match f with
 | T => T
@@ -215,12 +225,15 @@ match f with
 | x v y => match (optimise x, optimise y) with
            | (T, _) | (_, T) => T
            | (F, F)          => F
-           | (x', y')        => x' v y'
+           | (F, ? x) | (? x, F) => ? x
+           | (x', y') => x' v y'
            end
 | x n y => match (optimise x, optimise y) with
            | (T, T) => T
-           | (F, F) => F
-           | (x', y') => x' n y'
+           | (F, _) => F
+           | (_, F) => F
+           | (T, ? x) | (? x, T) => ? x
+           | (x', y' ) => x' n y' 
            end
 | ~~ x  => match optimise x with 
            | T => F
@@ -230,6 +243,9 @@ match f with
 | x --> y => match (optimise x, optimise y) with
              | (_, T) => T
              | (T, F) => F
+             | (T, y') => y'
+             | (F, _) => T
+             | (x', F) => ~~ x'
              | (x', y') => x' --> y'
              end
 end.
@@ -369,8 +385,7 @@ end.
 
 (* Sanitized Valuations 
    A valuation is called sanitized with respect to a formula when it assigns as true only variables of the formula. 
-   There are two different definitions of 'Sanitized Valuations', one functional and one propositional.
-*)
+   There are two different definitions of 'Sanitized Valuations', one functional and one propositional. *)
 Fixpoint sanitize_aux (v' v'' : valuation) (vars : list string) : valuation :=
 match vars with
    | [] => v'' 
@@ -427,7 +442,7 @@ intros l' l'' H.
 unfold list_str_all_unique in H. apply list_str_all_unique_aux_app_inv in H. assumption.
 Qed.
 
-(* Lemma which states that no duplicate elements can be contained in a string list of unique elements *)
+(* Lemma which states that no duplicate elements can be contained in a string list of unique elements. *)
 Lemma list_str_all_unique_app_same_heads : forall s l' l'', ~ list_str_all_unique (s :: l' ++ s :: l'').
 Proof.
 induction l'; intros l''.
@@ -490,8 +505,7 @@ Qed.
      applying the `override` function to the list difference (`list_diff`) and valuation of any of its ancestors.
 
    Note that the first 4 conditions are true for any two enumeration nodes that might not even be related, but the last 
-   condition holds only between two related nodes. Finally, note that `related_enumerations` is reflective.
-*)
+   condition holds only between two related nodes. Finally, note that `related_enumerations` is reflective. *)
 Definition related_enumerations (nxt' prv' : list string) (v' : valuation) (nxt'' prv'' : list string) (v'' : valuation) : Prop :=
 suffix prv'' prv' = true /\  suffix nxt' nxt'' = true /\ (rev prv') ++ nxt' = (rev prv'') ++ nxt'' /\ list_str_all_unique ((rev prv') ++ nxt') /\ list_str_all_unique ((rev prv'') ++ nxt'') /\ previous_valuation v' v'' (list_diff nxt' nxt'').
 
@@ -927,10 +941,10 @@ induction f; intro v'.
 - simpl. reflexivity.
 - simpl. destruct (optimise f1); destruct (optimise f2); simpl; 
   simpl in IHf1; simpl in IHf2; specialize (IHf1 v'); specialize (IHf2 v'); 
-  try rewrite <- IHf1; try rewrite <- IHf2; simpl; try reflexivity.
+  try rewrite <- IHf1; try rewrite <- IHf2; try rewrite Bool.andb_false_r; try rewrite Bool.andb_true_r; simpl; try reflexivity.
 - simpl. destruct (optimise f1); destruct (optimise f2); simpl; 
   simpl in IHf1; simpl in IHf2; specialize (IHf1 v'); specialize (IHf2 v'); 
-  try rewrite <- IHf1; try rewrite <- IHf2; simpl; try rewrite orb_true_r; try reflexivity.
+  try rewrite <- IHf1; try rewrite <- IHf2; simpl; try rewrite orb_true_r; try rewrite Bool.orb_false_r; try reflexivity.
 - simpl. destruct (optimise f1); destruct (optimise f2); simpl; 
   simpl in IHf1; simpl in IHf2; specialize (IHf1 v'); specialize (IHf2 v'); 
   try rewrite <- IHf1; try rewrite <- IHf2; simpl; try reflexivity.
@@ -946,13 +960,13 @@ Lemma solver_opt_sound : forall f, solver (optimise f) = true -> satisfiable f.
 Proof.  
 intro f.
 - unfold solver. unfold satisfiable. destruct (find_valuation (optimise f)) as [] eqn:eq1.
- -- intros _. apply find_valuation_sound in eq1. eexists. rewrite full_val_satisfies_opt in eq1. apply eq1.
+ -- intros _. apply find_valuation_sound in eq1. eexists. rewrite full_valn_satisfies_opt in eq1. apply eq1.
  -- intros. discriminate.
 Qed.
 
 Lemma solver_opt_complete : forall f, satisfiable f -> solver (optimise f) = true.
 intros f H.
-unfold satisfiable in H. destruct H as [v' H]. specialize (@full_val_satisfies_opt f v') as H'.
+unfold satisfiable in H. destruct H as [v' H]. specialize (@full_valn_satisfies_opt f v') as H'.
 specialize (@interp_eq_sanitized_interp (optimise f) v') as H''. rewrite H'' in H'. rewrite <- H' in H.
 clear H' H''.
 assert (H' : satisfiable (optimise f)). { unfold satisfiable. exists (sanitize v' (optimise f)). apply H. }
