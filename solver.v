@@ -496,7 +496,7 @@ Definition related_enumerations (nxt' prv' : list string) (v' : valuation) (nxt'
 suffix prv'' prv' = true /\  suffix nxt' nxt'' = true /\ (rev prv') ++ nxt' = (rev prv'') ++ nxt'' /\ list_str_all_unique ((rev prv') ++ nxt') /\ list_str_all_unique ((rev prv'') ++ nxt'') /\ previous_valuation v' v'' (list_diff nxt' nxt'').
 
 (* Prove that `related_enumerations` is reflective. *)
-Lemma enum_diff_empty : forall nxt' prv' v' nxt'' prv'' v'' {enum : (related_enumerations nxt' prv' v' nxt'' prv'' v'')}, 
+Lemma related_enumerations_refl : forall nxt' prv' v' nxt'' prv'' v'' {enum : (related_enumerations nxt' prv' v' nxt'' prv'' v'')}, 
                                                             list_diff nxt' nxt''  = [] -> 
                                                             nxt' = nxt'' /\ prv' = prv'' /\ v' = v''.
 Proof.
@@ -517,7 +517,9 @@ destruct nxt' as [|n' nxt']; destruct nxt'' as [|n'' nxt''].
   -- simpl in H'. rewrite eq in H'. discriminate.
 Qed.
 
-Lemma suffix_pattern : forall l' l'',  suffix (l'' ++ l') l' = true.
+(* Lemma that states that when a list can be expressed as the concatenation of two other lists, then the list
+   appended on the back of the first is a suffix of their concatenation. *)
+Lemma suffix_app_pattern : forall l' l'',  suffix (l'' ++ l') l' = true.
 Proof.
 intros l' l''. generalize dependent l'. induction l''. intros l'.
 - simpl. apply suffix_refl.
@@ -529,12 +531,17 @@ intros l' l''. generalize dependent l'. induction l''. intros l'.
          + apply IHl''.
       --- apply IHl''.
 Qed.
- 
 
-Lemma enum_diff_nonempty: forall {n' h : string} {nxt' nxt'' prv' prv'' t : list string} {v' v'' : valuation} 
-                             (enum : related_enumerations (n'::nxt') prv' v' nxt'' prv'' v''), 
-                              list_diff (n'::nxt') nxt'' = h :: t -> related_enumerations nxt' (n'::prv') v' nxt'' prv'' v'' \/
-                              related_enumerations nxt' (n'::prv') (override n' v') nxt'' prv'' v''. 
+ 
+(*  Lemma that states that when two enumeration nodes are related to each other with their list difference 
+    being a non-empty list, then either of the successors of the parent node is also an ancestor of the node with whom 
+    its parent is related. 
+*)
+Lemma related_enumerations_diff_nonempty: 
+      forall {n' h : string} {nxt' nxt'' prv' prv'' t : list string} {v' v'' : valuation} 
+      (enum : related_enumerations (n'::nxt') prv' v' nxt'' prv'' v''), 
+      list_diff (n'::nxt') nxt'' = h :: t -> related_enumerations nxt' (n'::prv') v' nxt'' prv'' v'' \/
+      related_enumerations nxt' (n'::prv') (override n' v') nxt'' prv'' v''. 
 Proof.
 intros n' h nxt' nxt'' prv' prv'' t v' v'' H H'.
 unfold related_enumerations in H. destruct H as [H1 H]. destruct H as [H2 H]. destruct H as [H3 H]. destruct H as [H4 H]. destruct H as [H5 H6].
@@ -543,7 +550,7 @@ unfold related_enumerations. destruct nxt'' as [|n'' nxt'''] eqn:eq1.
   -- right. split.
      --- rewrite app_nil_r in H3. symmetry in H3. apply rev_eq_app in H3. 
          rewrite rev_involutive in H3. simpl in H3. rewrite <- app_assoc in H3. subst.
-         apply suffix_pattern.
+         apply suffix_app_pattern.
      --- split. apply suffix_nil.
          split. simpl. rewrite <- app_assoc. assumption.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
@@ -551,7 +558,7 @@ unfold related_enumerations. destruct nxt'' as [|n'' nxt'''] eqn:eq1.
   -- left. split.
      --- rewrite app_nil_r in H3. symmetry in H3. apply rev_eq_app in H3. 
          rewrite rev_involutive in H3. simpl in H3. rewrite <- app_assoc in H3. subst.
-         apply suffix_pattern.
+         apply suffix_app_pattern.
      --- split. apply suffix_nil.
          split. simpl. rewrite <- app_assoc. assumption.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
@@ -565,7 +572,7 @@ unfold related_enumerations. destruct nxt'' as [|n'' nxt'''] eqn:eq1.
                         specialize (suffix_replace nxt' (n'' :: nxt''') H') as H''. destruct H'' as [c]. rewrite H0 in H3. rewrite app_assoc in H3. specialize (app_inv_tail (n'' :: nxt''') ((rev prv' ++ [h]) ++ c) (rev prv'') H3) as H3'. 
                         rewrite <- app_assoc in H3'. simpl in H3'. apply (f_equal (@rev _)) in H3'.
                         rewrite rev_app_distr in H3'.  repeat rewrite rev_involutive in H3'. rewrite <- H3'. simpl. rewrite <- app_assoc. simpl. 
-                        apply suffix_pattern.
+                        apply suffix_app_pattern.
          split. eapply suffix_heads_diff. apply H2. apply String.eqb_neq in eq2. apply eq2.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
@@ -576,7 +583,7 @@ unfold related_enumerations. destruct nxt'' as [|n'' nxt'''] eqn:eq1.
                         specialize (suffix_replace nxt' (n'' :: nxt''') H') as H''. destruct H'' as [c]. rewrite H0 in H3. rewrite app_assoc in H3. specialize (app_inv_tail (n'' :: nxt''') ((rev prv' ++ [h]) ++ c) (rev prv'') H3) as H3'. 
                         rewrite <- app_assoc in H3'. simpl in H3'. apply (f_equal (@rev _)) in H3'.
                         rewrite rev_app_distr in H3'.  repeat rewrite rev_involutive in H3'. rewrite <- H3'. simpl. rewrite <- app_assoc. simpl. 
-                        apply suffix_pattern.
+                        apply suffix_app_pattern.
          split. eapply suffix_heads_diff. apply H2. apply String.eqb_neq in eq2. apply eq2.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
          split. simpl. rewrite <- app_assoc. simpl. assumption.
@@ -600,7 +607,7 @@ Proof.
 induction nxt' as [|n' nxt']; intros prv' v' nxt'' prv'' v'' H.
 - destruct (list_diff [] nxt'') eqn:eq1.
   (* Use list_diff nxt' nxt'' = [] to prove that nxt' = nxt'' *)
-  -- apply (@enum_diff_empty [] prv' v' nxt'' prv'' v'') in H. 
+  -- apply (@related_enumerations_refl [] prv' v' nxt'' prv'' v'') in H. 
      destruct H as [H1 H]. destruct H as [H2 H3]. subst. left. reflexivity.
      assumption.
   -- simpl in eq1. destruct nxt'' as [|n'' nxt'''] eqn:eq2; discriminate.
@@ -608,17 +615,17 @@ induction nxt' as [|n' nxt']; intros prv' v' nxt'' prv'' v'' H.
    (* 
     Case 1: If the difference between the enumerations is [], as before, it's implied that the two enumerations are identical
             thus proving the goal is the same as it was in the base case.
-    Case 2: In the case where the difference is greater than [], the Lemma enum_diff_nonempty can be applied which expresses that 
+    Case 2: In the case where the difference is greater than [], the Lemma related_enumerations_diff_nonempty can be applied which expresses that 
             either of the successors of the enumeration instance of the inductive hypothesis is a successor of the enumeration
             in the goal. We can then use the inductive hypothesis on that instance to either get an assignment that satisfies
             the formula or equality between one of the enumerations in the goal. By destructing the enumerations in the goal 
             we conclude that either one of the enumerations leads to an assignment that satisfies the formual or both of them
             are none, satisfying the equality branch in the goal.
     *)
-  -- apply (@enum_diff_empty (n' :: nxt') prv' v' nxt'' prv'' v'') in H. 
+  -- apply (@related_enumerations_refl (n' :: nxt') prv' v' nxt'' prv'' v'') in H. 
      destruct H as [H1 H]. destruct H as [H2 H3]. subst. left. reflexivity.
      assumption.
-  -- specialize (@enum_diff_nonempty n' s nxt' nxt'' prv' prv'' l v' v'' H eq1) as EDG.
+  -- specialize (@related_enumerations_diff_nonempty n' s nxt' nxt'' prv' prv'' l v' v'' H eq1) as EDG.
      destruct EDG.
      --- apply IHnxt' in H0. unfold enumerate.
          (* The enumeration in the goal might correspond to a valuation that satisfies the formula*)
@@ -646,8 +653,6 @@ induction nxt' as [|n' nxt']; intros prv' v' nxt'' prv'' v'' H.
 Qed.
 
 
-Search (In _ (nodup _ _)).
-
 Lemma inapp_left : forall {v' v'' : valuation} {x y : list string}, (forall vr, In vr (x ++ y) -> v' vr = v'' vr) -> (forall vr, In vr x -> v' vr = v'' vr).
 Proof.
 intros v' v'' x y H.
@@ -664,6 +669,10 @@ induction y.
 - intros vr H'. specialize (H vr). specialize (in_or_app x (a::y) vr (or_intror H')) as H''. apply H in H''. assumption.
 Qed.
 
+(* Lemma that states that when two valuations assign the same truth value to all the variables in the domain of a formula,
+   then the truth value of the formula under the interpretations of their valuations are equal. 
+   
+   This lemma is essential in proving that any valuation and its sanitized counterpart will produce equal interpretations. *)
 Lemma valuation_domain_relevance : forall f v' v'', (forall vr, In vr (vars_of_form f) -> v' vr = v'' vr) -> interp v' f = interp v'' f.
 Proof.
 intros f v' v'' H.
@@ -712,8 +721,9 @@ reflexivity.
 apply IHf in H'. rewrite H'. reflexivity.
 Qed.
 
-
-Lemma sanitize_aux_use_acc : forall v' v'' c vr, sanitize_aux v' v'' c vr = v'' vr || sanitize_aux v' v'' c vr.
+(* Auxiliary lemma used to short circuit `sanitize_aux` without having to evaluate the values of its recursive calls.
+   in case the valuation being sanitized assignes the variable being queried to true. *)
+Lemma sanitize_aux_short_circuit : forall v' v'' c vr, sanitize_aux v' v'' c vr = v'' vr || sanitize_aux v' v'' c vr.
 intros v' v'' c. generalize dependent v'. generalize dependent v''. induction c; intros v'' v' vr.
 - simpl. destruct (v'' vr); simpl; reflexivity.
 - simpl. destruct (v' a) eqn:eq; simpl.
@@ -723,15 +733,17 @@ intros v' v'' c. generalize dependent v'. generalize dependent v''. induction c;
   -- specialize (IHc v'' v' vr). apply IHc.
 Qed.
 
+(* Auxiliary lemma that states that once a valuation has been created via `sanitize_aux` which assigns the true truth 
+   value to some variable, that variable will always be true under that valuation. *)
 Lemma sanitize_aux_override_true : forall v' v'' c vr, sanitize_aux v' (override vr v'') c vr = true.
 Proof.
 intros v' v'' c vr.
-specialize (sanitize_aux_use_acc v' (override vr v'') c vr) as H.
+specialize (sanitize_aux_short_circuit v' (override vr v'') c vr) as H.
 rewrite H. unfold override. rewrite String.eqb_refl. simpl. reflexivity.
 Qed.
 
 Lemma sanitize_aux_remove_override : forall v' v'' a c vr, sanitize_aux v' (override a v'') c vr = 
-                                                         override a v'' vr || sanitize_aux v' v'' c vr.
+                                                           override a v'' vr || sanitize_aux v' v'' c vr.
 Proof.
 intros v' v'' a c. 
 generalize dependent v'. generalize dependent v''. generalize dependent a.
@@ -763,6 +775,7 @@ generalize dependent v'. induction c; intros v' H.
   -- apply IHc. assumption.
 Qed.
 
+(* Lemma that defines sanitize_aux propositionally. *)
 Lemma sanitize_aux_def : forall c vr v', In vr c -> v' vr = sanitize_aux v' empty_valuation c vr.
 Proof.
 induction c; intros vr v' H.
@@ -778,7 +791,7 @@ induction c; intros vr v' H.
      --- apply IHc. assumption.
 Qed.
 
-
+(* Lemma that defines sanitize propositionally. *)
 Lemma sanitize_def : forall f v' vr, In vr (vars_of_form f) -> v' vr = sanitize v' f vr.
 Proof.
 intros f v' vr H.
@@ -786,6 +799,8 @@ unfold sanitize.
 specialize (sanitize_aux_def (vars_of_form f) vr v' H) as H'. apply H'.
 Qed.
 
+(* Lemma which states that the interpetation of a formula produced by some valuation is equal 
+   with the interpretation that uses its sanitized counterpart. *)
 Lemma interp_eq_sanitized_interp : forall f v', interp v' f = interp (sanitize v' f) f.
 Proof.
 intros f v'.
@@ -794,7 +809,9 @@ specialize (valuation_domain_relevance f v' (sanitize v' f) H) as H'.
 assumption.
 Qed.
 
-Lemma sani_sani : forall v' v'' c, exists v''', previous_valuation v' v''' c /\ sanitize_aux v'' v' c = v'''.
+(* Lemma which states that for all intermediate sanitized valuations constructed during a call to `sanitize_aux`,
+   there exists a succesor valuation. *)
+Lemma ordered_by_sanitize : forall v' v'' c, exists v''', previous_valuation v' v''' c /\ sanitize_aux v'' v' c = v'''.
 Proof.
 intros v' v'' c. generalize dependent v'. generalize dependent v''. 
 induction c; intros v' v''.
@@ -812,25 +829,16 @@ induction c; intros v' v''.
      assumption.
 Qed.
 
-
-Lemma sanitize_sanitized : forall f v', exists v'', sanitized v'' f /\ sanitize v' f = v'' .
+(* Lemma which states that for all valuation there's a sanitized counterpart with respect to some formula. *)
+Lemma fully_sanitized : forall f v', exists v'', sanitized v'' f /\ sanitize v' f = v'' .
 Proof.
 intros f v'.
 unfold sanitized. unfold sanitize. 
-specialize (sani_sani empty_valuation v' (vars_of_form f)) as H. destruct H as [v''' H].
+specialize (ordered_by_sanitize empty_valuation v' (vars_of_form f)) as H. destruct H as [v''' H].
 exists v'''. apply H.
 Qed.
 
-
-Lemma true_interp_to_some_enum : forall f v', interp v' f = true -> exists v', sanitized v' f /\ interp v' f = true.
-Proof.
-intros f v' H.
-rewrite interp_eq_sanitized_interp in H.
-specialize (sanitize_sanitized f v') as H'.
-destruct H' as [v'' H']. exists (v''). destruct H' as [H1' H2']. 
-subst. split; assumption.
-Qed.
-
+(* Auxiliary lemma which states that a valuation is always related with its sanitized counterpart under any set of variables. *)
 Lemma initial_valuation_aux : forall v' v'' c, previous_valuation v'' (sanitize_aux v' v'' c) c.
 Proof.
 intros v' v'' c. generalize dependent v''.  generalize dependent v'. induction c; intros v' v''.
@@ -840,12 +848,16 @@ intros v' v'' c. generalize dependent v''.  generalize dependent v'. induction c
   -- right. apply IHc.
 Qed.
 
+(* A specialization of the lemma 'initial_valuation_aux' which states that the initial valuation (empty valuation) succeeds 
+   any valuation that can be constructed by a call to enumerate. *)
 Lemma initial_valuation : forall v' f, previous_valuation empty_valuation (sanitize v' f) (vars_of_form f).
 Proof.
 intros v' f.
 unfold sanitize. apply initial_valuation_aux.
 Qed.
 
+(* Lemma which states that when an element `c` does not belong to a list, 
+   then checking whether all elements of that list are not equal to c is true. *)
 Lemma not_in_implies_list_str_forall_diff : forall c l, ~ In c l -> list_str_forall l (fun x : string => negb (c =? x)) = true.
 Proof.
 intros c. induction l; intros H.
@@ -855,6 +867,7 @@ intros c. induction l; intros H.
   -- apply String.eqb_neq in eq. (* AI *) pose proof (fun H' => H (or_intror H')) as H' (* / AI *). unfold not in IHl. apply IHl in H'. assumption.
 Qed.
 
+(* Lemma which connects rocq's standard library's definition of element uniqueness with the definition of this project. *)
 Lemma nodup_implies_list_str_all_unique : forall c, list_str_all_unique_aux (nodup string_dec c) = true.
 induction c.
 - simpl. unfold list_str_all_unique. simpl. reflexivity.
@@ -864,6 +877,7 @@ induction c.
      rewrite H. simpl. apply IHc.
 Qed.
 
+(* Lemma which states that `vars_of_form` returns a list of unique variables. *)
 Lemma vars_of_form_all_unique : forall f, list_str_all_unique (vars_of_form f).
 Proof.
 intros f. 
@@ -877,6 +891,8 @@ induction f.
 - simpl. apply nodup_implies_list_str_all_unique.
 Qed.
 
+(* Lemma which states that enumerate is complete, meaning that if formula f is satisfiable then a call to enumerate 
+   with arguments that corresond to the root enumeration state will always return a valuation (under which the formula is true). *)
 Lemma enumerate_complete : forall f, satisfiable f -> exists v'', enumerate f (vars_of_form f) [] empty_valuation = Some v''.
 Proof.
 intros f H.  unfold satisfiable in H. destruct H as [v' H]. rewrite interp_eq_sanitized_interp in H.
@@ -893,6 +909,7 @@ destruct H'.
 - assumption.
 Qed.
 
+(* Lemma which utilizes the previously defined `enumerate_complete` lemma to prove that `solver` is complete.*)
 Lemma solver_complete : forall f, satisfiable f -> solver f = true.
 Proof.
 intros f H.
@@ -901,7 +918,7 @@ specialize (@enumerate_complete f H) as H'. destruct H' as [v' H']. rewrite H'. 
 Qed.
 
 (* Proof that an unoptimised formula and its optimised counterpart have the same truth value under all interpretations.
-This lemma will be used to prove soundness and completeness of the optimised solver. *)
+   This lemma will be used to prove soundness and completeness of the optimised solver. *)
 Lemma full_valn_satisfies_opt : forall f v', interp v' (optimise f) = interp v' f.
 Proof.
 induction f; intro v'.
