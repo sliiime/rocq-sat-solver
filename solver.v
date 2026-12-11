@@ -373,12 +373,12 @@ induction l'; intros l'' H.
      --- apply IHl' in H. destruct H as [c']. exists (a::c'). subst. reflexivity.
 Qed.
 
-(* Define recursive function 'previous_valuation' which takes as arguments two valuations of related enumerations
+(* Define recursive function 'related_valuations' which takes as arguments two valuations of related enumerations
    and their list difference and returns a proposition which lists the possible ways v'' could have been constructed. *)
-Fixpoint previous_valuation (v' v'' : valuation) (diff : list string)  : Prop :=
+Fixpoint related_valuations (v' v'' : valuation) (diff : list string)  : Prop :=
 match diff with 
 | [] => v'' = v'
-| d :: diff => previous_valuation (override d v') v'' diff \/ previous_valuation v' v'' diff
+| d :: diff => related_valuations (override d v') v'' diff \/ related_valuations v' v'' diff
 end. 
 
 (* Sanitized Valuations 
@@ -396,7 +396,7 @@ sanitize_aux v' empty_valuation (vars_of_form f).
 
 (* Propositional definition of Sanitized Valuations *)
 Definition sanitized (v' : valuation) (f : form) : Prop := 
-previous_valuation empty_valuation v' (vars_of_form f).
+related_valuations empty_valuation v' (vars_of_form f).
 
 (* Define recursive auxiliary function 'list_str_all_unique_aux' used to define 'list_str_all_unique'. *)
 Fixpoint list_str_all_unique_aux (l : list string): bool :=
@@ -498,14 +498,14 @@ Qed.
      The concatenation of the variables that have been assigned and of the variable to be assigned result to a list with
      no duplicate elements.
    
-   - previous_valuation v' v'' (list_diff nxt' nxt''):
+   - related_valuations v' v'' (list_diff nxt' nxt''):
      The valuation that has been constructed to the point of creation of an enumeration node can be constructed by 
      applying the `override` function to the list difference (`list_diff`) and valuation of any of its ancestors.
 
    Note that the first 4 conditions are true for any two enumeration nodes that might not even be related, but the last 
    condition holds only between two related nodes. Finally, note that `related_enumerations` is reflective. *)
 Definition related_enumerations (nxt' prv' : list string) (v' : valuation) (nxt'' prv'' : list string) (v'' : valuation) : Prop :=
-suffix prv'' prv' = true /\  suffix nxt' nxt'' = true /\ (rev prv') ++ nxt' = (rev prv'') ++ nxt'' /\ list_str_all_unique ((rev prv') ++ nxt') /\ list_str_all_unique ((rev prv'') ++ nxt'') /\ previous_valuation v' v'' (list_diff nxt' nxt'').
+suffix prv'' prv' = true /\  suffix nxt' nxt'' = true /\ (rev prv') ++ nxt' = (rev prv'') ++ nxt'' /\ list_str_all_unique ((rev prv') ++ nxt') /\ list_str_all_unique ((rev prv'') ++ nxt'') /\ related_valuations v' v'' (list_diff nxt' nxt'').
 
 (* Prove that `related_enumerations` is reflective. *)
 Lemma related_enumerations_refl : forall nxt' prv' v' nxt'' prv'' v'' {enum : (related_enumerations nxt' prv' v' nxt'' prv'' v'')}, 
@@ -823,7 +823,7 @@ Qed.
 
 (* Lemma which states that for all intermediate sanitized valuations constructed during a call to `sanitize_aux`,
    there exists a succesor valuation. *)
-Lemma ordered_by_sanitize : forall v' v'' c, exists v''', previous_valuation v' v''' c /\ sanitize_aux v'' v' c = v'''.
+Lemma ordered_by_sanitize : forall v' v'' c, exists v''', related_valuations v' v''' c /\ sanitize_aux v'' v' c = v'''.
 Proof.
 intros v' v'' c. generalize dependent v'. generalize dependent v''. 
 induction c; intros v' v''.
@@ -851,7 +851,7 @@ exists v'''. apply H.
 Qed.
 
 (* Auxiliary lemma which states that a valuation is always related with its sanitized counterpart under any set of variables. *)
-Lemma initial_valuation_aux : forall v' v'' c, previous_valuation v'' (sanitize_aux v' v'' c) c.
+Lemma initial_valuation_aux : forall v' v'' c, related_valuations v'' (sanitize_aux v' v'' c) c.
 Proof.
 intros v' v'' c. generalize dependent v''.  generalize dependent v'. induction c; intros v' v''.
 - simpl. reflexivity.
@@ -862,7 +862,7 @@ Qed.
 
 (* A specialization of the lemma 'initial_valuation_aux' which states that the initial valuation (empty valuation) succeeds 
    any valuation that can be constructed by a call to enumerate. *)
-Lemma initial_valuation : forall v' f, previous_valuation empty_valuation (sanitize v' f) (vars_of_form f).
+Lemma initial_valuation : forall v' f, related_valuations empty_valuation (sanitize v' f) (vars_of_form f).
 Proof.
 intros v' f.
 unfold sanitize. apply initial_valuation_aux.
