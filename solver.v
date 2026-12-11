@@ -54,7 +54,7 @@ Definition empty_valuation : string -> bool := fun x => false.
 
 (* Define a function that takes as arguments a variable name and a valuation and returns a new valuation that
    assigns the variable's truth value whose string name was received to true. *)
-Definition override (vn : string) (valn : valuation) : string -> bool := fun x => if String.eqb vn x then true else valn x.
+Definition override (vn : string) (valn : valuation) : valuation := fun x => if String.eqb vn x then true else valn x.
 
 (* Define the interpretation of a formula as a function that takes as arguments a valuation and a form 
    and returns the truth value of the received form. *)
@@ -69,7 +69,7 @@ Fixpoint interp (valn : valuation) (f : form) : bool :=
   | x --> y => if interp valn x then interp valn y else true
 end.
 
-(* A formula is satisfiable if there exists an interpetation under which the formula's truth value is true. *)
+(* A formula is satisfiable if there exists an interpretation under which the formula's truth value is true. *)
 Definition satisfiable (f : form) : Prop := 
 exists valn : valuation, interp valn f = true.
 
@@ -183,7 +183,7 @@ Qed.
    
    The return value of find_valuation is examined and either a contradiction is reached or 
    find_valuation_sound is applied to prove the goal. *)
-Lemma solver_sound : forall f, solver f = true -> satisfiable f.
+Theorem solver_sound : forall f, solver f = true -> satisfiable f.
 Proof.
 intros f H.
 unfold solver in H. destruct (find_valuation f) as [] eqn:eq1.
@@ -225,14 +225,13 @@ match f with
 | x v y => match (optimise x, optimise y) with
            | (T, _) | (_, T) => T
            | (F, F)          => F
-           | (F, ? x) | (? x, F) => ? x
+           | (F, o) | (o, F) => o
            | (x', y') => x' v y'
            end
 | x n y => match (optimise x, optimise y) with
            | (T, T) => T
-           | (F, _) => F
-           | (_, F) => F
-           | (T, ? x) | (? x, T) => ? x
+           | (F, _) | (_, F) => F
+           | (T, o) | (o, T) => o
            | (x', y' ) => x' n y' 
            end
 | ~~ x  => match optimise x with 
@@ -241,10 +240,9 @@ match f with
            | x' => ~~ x'
            end
 | x --> y => match (optimise x, optimise y) with
-             | (_, T) => T
+             | (_, T) | (F, _) => T
              | (T, F) => F
              | (T, y') => y'
-             | (F, _) => T
              | (x', F) => ~~ x'
              | (x', y') => x' --> y'
              end
@@ -633,7 +631,7 @@ induction nxt' as [|n' nxt']; intros prv' v' nxt'' prv'' v'' H.
             either of the successors of the enumeration instance of the inductive hypothesis is a successor of the enumeration
             in the goal. We can then use the inductive hypothesis on that instance to either get an assignment that satisfies
             the formula or equality between one of the enumerations in the goal. By destructing the enumerations in the goal 
-            we conclude that either one of the enumerations leads to an assignment that satisfies the formual or both of them
+            we conclude that either one of the enumerations leads to an assignment that satisfies the formula or both of them
             are none, satisfying the equality branch in the goal.
     *)
   -- apply (@related_enumerations_refl (n' :: nxt') prv' v' nxt'' prv'' v'') in H. 
@@ -813,7 +811,7 @@ unfold sanitize.
 specialize (sanitize_aux_def (vars_of_form f) vr v' H) as H'. apply H'.
 Qed.
 
-(* Lemma which states that the interpetation of a formula produced by some valuation is equal 
+(* Lemma which states that the interpretation of a formula produced by some valuation is equal 
    with the interpretation that uses its sanitized counterpart. *)
 Lemma interp_eq_sanitized_interp : forall f v', interp v' f = interp (sanitize v' f) f.
 Proof.
