@@ -1,3 +1,5 @@
+(* Author: Konstantinos Seiras 827915*)
+
 From Stdlib Require Import Strings.String.
 From Stdlib Require Import List.
 Import ListNotations.
