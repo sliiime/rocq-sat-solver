@@ -122,6 +122,16 @@ match find_valuation f with
  | None   => false
 end.
 
+(* 
+--- Exercise 2.6 ---
+Satisfiable is a proposition which states that a formula is satisfiable if there exists some valuation under which it evaluates to true.
+Satisfiability of a formula is a property which can be proved by a valuation without taking into account how that valuation was constructed.
+
+The solver on the other hand is a function which returns whether a form is satisfiable following an enumeration procedure of all the 
+possible valuations that can be constructed using the variables that ocur in the formula. Given that the solver has been constructed 
+correctly, it can be used to prove the satisfiability of a formula.
+*)
+
 Example solvable1 : solver (? "x" --> ? "y" v ~~ ? "x") = true.
 Proof. reflexivity. Qed.
 
