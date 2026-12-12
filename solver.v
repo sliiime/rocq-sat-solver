@@ -549,7 +549,7 @@ Qed.
     being a non-empty list, then either of the successors of the parent node is also an ancestor of the node with whom 
     its parent is related. 
 *)
-Lemma related_enumerations_diff_nonempty: 
+Lemma related_enumerations_diff: 
       forall {n' h : string} {nxt' nxt'' prv' prv'' t : list string} {v' v'' : valuation} 
       (enum : related_enumerations (n'::nxt') prv' v' nxt'' prv'' v''), 
       list_diff (n'::nxt') nxt'' = h :: t -> related_enumerations nxt' (n'::prv') v' nxt'' prv'' v'' \/
@@ -627,7 +627,7 @@ induction nxt' as [|n' nxt']; intros prv' v' nxt'' prv'' v'' H.
    (* 
     Case 1: If the difference between the enumerations is [], as before, it's implied that the two enumerations are identical
             thus proving the goal is the same as it was in the base case.
-    Case 2: In the case where the difference is greater than [], the Lemma related_enumerations_diff_nonempty can be applied which expresses that 
+    Case 2: In the case where the difference is greater than [], the Lemma related_enumerations_diff can be applied which expresses that 
             either of the successors of the enumeration instance of the inductive hypothesis is a successor of the enumeration
             in the goal. We can then use the inductive hypothesis on that instance to either get an assignment that satisfies
             the formula or equality between one of the enumerations in the goal. By destructing the enumerations in the goal 
@@ -637,7 +637,7 @@ induction nxt' as [|n' nxt']; intros prv' v' nxt'' prv'' v'' H.
   -- apply (@related_enumerations_refl (n' :: nxt') prv' v' nxt'' prv'' v'') in H. 
      destruct H as [H1 H]. destruct H as [H2 H3]. subst. left. reflexivity.
      assumption.
-  -- specialize (@related_enumerations_diff_nonempty n' s nxt' nxt'' prv' prv'' l v' v'' H eq1) as EDG.
+  -- specialize (@related_enumerations_diff n' s nxt' nxt'' prv' prv'' l v' v'' H eq1) as EDG.
      destruct EDG.
      --- apply IHnxt' in H0. unfold enumerate.
          (* The enumeration in the goal might correspond to a valuation that satisfies the formula*)
@@ -804,7 +804,7 @@ induction c; intros vr v' H.
 Qed.
 
 (* Lemma that defines sanitize propositionally. *)
-Lemma sanitize_def : forall f v' vr, In vr (vars_of_form f) -> v' vr = sanitize v' f vr.
+Lemma sanitize_preserves_variables : forall f v' vr, In vr (vars_of_form f) -> v' vr = sanitize v' f vr.
 Proof.
 intros f v' vr H.
 unfold sanitize.
@@ -816,7 +816,7 @@ Qed.
 Lemma interp_eq_sanitized_interp : forall f v', interp v' f = interp (sanitize v' f) f.
 Proof.
 intros f v'.
-specialize (sanitize_def f v') as H.
+specialize (sanitize_preserves_variables f v') as H.
 specialize (valuation_domain_relevance f v' (sanitize v' f) H) as H'.
 assumption.
 Qed.
@@ -931,7 +931,7 @@ Qed.
 
 (* Proof that an unoptimised formula and its optimised counterpart have the same truth value under all interpretations.
    This lemma will be used to prove soundness and completeness of the optimised solver. *)
-Lemma full_valn_satisfies_opt : forall f v', interp v' (optimise f) = interp v' f.
+Lemma opt_semantic_equivalence : forall f v', interp v' (optimise f) = interp v' f.
 Proof.
 induction f; intro v'.
 - simpl. reflexivity.
@@ -958,13 +958,13 @@ Lemma solver_opt_sound : forall f, solver (optimise f) = true -> satisfiable f.
 Proof.  
 intro f.
 - unfold solver. unfold satisfiable. destruct (find_valuation (optimise f)) as [] eqn:eq1.
- -- intros _. apply find_valuation_sound in eq1. eexists. rewrite full_valn_satisfies_opt in eq1. apply eq1.
+ -- intros _. apply find_valuation_sound in eq1. eexists. rewrite opt_semantic_equivalence in eq1. apply eq1.
  -- intros. discriminate.
 Qed.
 
 Lemma solver_opt_complete : forall f, satisfiable f -> solver (optimise f) = true.
 intros f H.
-unfold satisfiable in H. destruct H as [v' H]. specialize (@full_valn_satisfies_opt f v') as H'.
+unfold satisfiable in H. destruct H as [v' H]. specialize (@opt_semantic_equivalence f v') as H'.
 specialize (@interp_eq_sanitized_interp (optimise f) v') as H''. rewrite H'' in H'. rewrite <- H' in H.
 clear H' H''.
 assert (H' : satisfiable (optimise f)). { unfold satisfiable. exists (sanitize v' (optimise f)). apply H. }
